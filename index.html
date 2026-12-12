@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Заявка на соревнования</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: вкладки заявок сверху, карточка соревнований, рабочая область и нижняя панель разделов. Редактор спортсмена открывается поверх на весь экран. */
+:root {
+  color-scheme: light;
+  --bg: #f3f3f9;
+  --surface: #ffffff;
+  --ink: #1b1b2f;
+  --muted: #646480;
+  --line: #dcdcea;
+  --line-strong: #bdbdd6;
+  --accent: #4338ca;
+  --on-accent: #ffffff;
+  --accent-soft: #e4e3fb;
+  --alt: #f8f8fc;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --warn: #7a4a00;
+  --warn-soft: #fdf0d0;
+  --ok: #1c7a45;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12121f; --surface: #1b1b2e; --ink: #ececf8; --muted: #a4a4c4; --line: #2f2f4a; --line-strong: #47476b;
+    --accent: #9a9cff; --on-accent: #12123a; --accent-soft: #2b2b57; --alt: #202036;
+    --danger: #ff8a80; --danger-soft: #3a1f1d; --warn: #ffd27a; --warn-soft: #3b2f12; --ok: #6fd49a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12121f; --surface: #1b1b2e; --ink: #ececf8; --muted: #a4a4c4; --line: #2f2f4a; --line-strong: #47476b;
+  --accent: #9a9cff; --on-accent: #12123a; --accent-soft: #2b2b57; --alt: #202036;
+  --danger: #ff8a80; --danger-soft: #3a1f1d; --warn: #ffd27a; --warn-soft: #3b2f12; --ok: #6fd49a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.45;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body.lock { overflow: hidden; }
+.app { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top h1 { font-size: 1.2rem; font-weight: 600; text-wrap: balance; }
+.save { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; color: var(--muted); }
+.save::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.save.bad { color: var(--danger); }
+.save.bad::before { background: var(--danger); }
+
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.tab {
+  flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 8px; max-width: 260px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 12px;
+}
+.tab .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .tc { font-family: var(--font-num); font-size: 0.78rem; color: var(--muted); }
+.tab[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tab[aria-current="true"] .tc { color: inherit; opacity: 0.85; }
+.tab.add { background: transparent; border-style: dashed; color: var(--accent); font-weight: 500; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 14px 16px; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.card h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 500; margin-bottom: 10px; }
+.hint { color: var(--muted); font-size: 0.86rem; }
+.lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .grid2.keep { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2:not(.keep) { grid-template-columns: 1fr; } }
+
+.in {
+  height: 44px; width: 100%; min-width: 0; padding: 0 12px; background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 6px; font-size: 16px;
+}
+.in::placeholder { color: var(--muted); opacity: 0.8; }
+.in[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.btn {
+  height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--surface);
+  font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.btn.ghost-danger { color: var(--danger); border-color: transparent; background: transparent; padding: 0 10px; }
+.btn.small { height: 38px; padding: 0 12px; font-size: 0.9rem; }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.linkbtn { background: none; border: 0; color: var(--accent); padding: 8px 0; text-align: left; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.msg { min-height: 1.3em; font-size: 0.9rem; }
+.msg.err { color: var(--danger); }
+
+/* Meet bar */
+.meetbar { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.meetbar b { font-size: 1.02rem; font-weight: 600; text-wrap: balance; }
+.meetbar span { color: var(--muted); font-size: 0.88rem; }
+
+/* Empty state */
+.empty { padding: 32px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 620px; }
+.empty h2 { font-size: 1.1rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0; }
+.empty p { color: var(--muted); }
+.empty ol { margin: 0; padding-left: 1.2em; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
+/* Bottom nav */
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line-strong);
+  padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px));
+}
+.nav-in { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.nav button {
+  border: 0; background: transparent; height: 50px; border-radius: 8px; color: var(--muted); font-size: 0.8rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 2px; min-width: 0;
+}
+.nav button span.nl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.nav .nb { font-family: var(--font-num); font-size: 0.72rem; min-height: 1em; color: var(--muted); }
+.nav .nb.warn { color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 0 6px; }
+
+/* Athletes */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.toolbar .in { flex: 1 1 200px; }
+.banner { padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 0.9rem; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.banner button { background: none; border: 0; color: inherit; font-weight: 600; text-decoration: underline; padding: 4px 0; }
+.alist { overflow: hidden; }
+.ahead, .arow { display: grid; grid-template-columns: 2.4rem minmax(0, 1.5fr) 8.2rem minmax(0, 3fr) auto; gap: 4px 12px; align-items: center; padding: 10px 14px; }
+.ahead { background: var(--alt); border-bottom: 1px solid var(--line-strong); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.arow { border-bottom: 1px solid var(--line); cursor: pointer; }
+.arow:last-child { border-bottom: 0; }
+.arow:nth-child(even) { background: var(--alt); }
+.arow:hover { background: var(--accent-soft); }
+.arow.fresh { animation: fresh 1.6s ease-out; }
+@keyframes fresh { from { background: var(--accent-soft); } }
+@media (prefers-reduced-motion: reduce) { .arow.fresh { animation: none; } }
+.arow .n { color: var(--muted); font-family: var(--font-num); font-size: 0.85rem; }
+.arow .nm { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.arow .nm span { font-weight: 400; }
+.arow .bd { color: var(--muted); font-family: var(--font-num); font-size: 0.82rem; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.chip { display: inline-flex; gap: 7px; align-items: baseline; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 6px; padding: 2px 8px; font-size: 0.84rem; }
+.chip .cn { color: var(--muted); font-family: var(--font-num); font-size: 0.76rem; }
+.chip .ct { font-family: var(--font-num); font-weight: 500; font-size: 0.82rem; }
+.chip .ct.none { color: var(--muted); }
+.chip.bad { border-color: var(--danger); background: var(--danger-soft); }
+.nostart { color: var(--muted); font-size: 0.86rem; }
+.flag { display: inline-block; vertical-align: 1px; margin-left: 8px; font-size: 0.72rem; font-weight: 600; border-radius: 10px; padding: 0 8px; background: var(--warn-soft); color: var(--warn); }
+.flag.err { background: var(--danger-soft); color: var(--danger); }
+.icon-btn { width: 38px; height: 38px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn:hover { color: var(--danger); border-color: var(--line-strong); background: var(--surface); }
+.icon-btn svg { width: 18px; height: 18px; }
+.emptyrow { padding: 26px 16px; text-align: center; color: var(--muted); }
+@media (max-width: 700px) {
+  .ahead { display: none; }
+  .arow { grid-template-columns: 1.8rem minmax(0, 1fr) auto; grid-template-areas: "n nm act" "n bd bd" "n st st"; padding: 12px 12px; row-gap: 4px; }
+  .arow .n { grid-area: n; align-self: start; padding-top: 2px; }
+  .arow .nm { grid-area: nm; }
+  .arow .bd { grid-area: bd; }
+  .arow .chips, .arow .nostart { grid-area: st; }
+  .arow .act { grid-area: act; }
+}
+
+/* Events pane */
+details.sess { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+details.sess > summary { padding: 12px 14px; cursor: pointer; font-weight: 600; background: var(--alt); list-style: none; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+details.sess > summary::-webkit-details-marker { display: none; }
+details.sess > summary small { font-weight: 400; color: var(--muted); }
+.evblock { padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.evblock h3 { font-size: 0.95rem; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.evblock h3 small { font-weight: 400; color: var(--muted); }
+.evblock ol { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.evblock li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: 0.92rem; }
+.evblock li:first-child { border-top: 0; }
+.evblock li .r { color: var(--muted); font-family: var(--font-num); font-size: 0.8rem; }
+.evblock li .t { font-family: var(--font-num); font-weight: 500; }
+.evblock li .t.none { color: var(--muted); }
+.evblock li span.y { color: var(--muted); }
+.evblock .empt { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+
+/* Program pane */
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.prog-ev { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 2px 8px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.prog-ev:first-of-type { border-top: 0; }
+.prog-ev .pn { font-family: var(--font-num); color: var(--muted); }
+.prog-ev small { grid-column: 2; color: var(--muted); }
+
+/* Export pane */
+.plist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.plist button { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 2px; }
+.plist li:first-child button { border-top: 0; }
+.plist .pt { font-weight: 600; }
+.plist .pd.err { color: var(--danger); }
+.plist .pd.warn { color: var(--warn); }
+.numbers { display: flex; gap: 24px; flex-wrap: wrap; }
+.numbers div { display: flex; flex-direction: column; }
+.numbers b { font-family: var(--font-num); font-size: 1.5rem; font-weight: 500; }
+.numbers span { color: var(--muted); font-size: 0.84rem; }
+.ok-line { color: var(--ok); font-weight: 500; }
+
+/* Sheet */
+.sheet { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
+.sheet-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border-bottom: 1px solid var(--line-strong);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet-head h2 { font-size: 1.02rem; font-weight: 600; }
+.sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-top: 16px; padding-bottom: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet-foot {
+  background: var(--surface); border-top: 1px solid var(--line-strong); padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet-in { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.sheet-foot .sheet-in { flex-direction: row; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gseg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.gseg button { height: 44px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 500; }
+.gseg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sh-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cnt { font-size: 0.88rem; font-weight: 600; }
+.cnt.over { color: var(--warn); }
+.sessh { margin-top: 12px; padding: 6px 0; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); position: sticky; top: -1px; background: var(--bg); z-index: 1; }
+.evrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 6px 10px; margin-bottom: 6px; min-height: 56px; }
+.evrow.on { border-color: var(--accent); background: var(--accent-soft); }
+.evmain { display: flex; gap: 12px; align-items: center; min-width: 0; cursor: pointer; padding: 4px 0; }
+.evmain input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--accent); margin: 0; }
+.evtxt { display: flex; flex-direction: column; min-width: 0; }
+.evtxt b { font-weight: 600; }
+.evtxt small { color: var(--muted); }
+.evrow.on .evtxt small { color: var(--ink); opacity: 0.75; }
+.tin { width: 110px; text-align: right; font-family: var(--font-num); height: 44px; }
+
+/* Toast */
+.toast { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; justify-content: center; pointer-events: none; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.toast-box { pointer-events: auto; display: flex; gap: 14px; align-items: center; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 10px 14px; max-width: 520px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
+.toast-box button { background: none; border: 0; color: inherit; font-weight: 600; text-decoration: underline; padding: 4px; }
+
+/* Print */
+#printArea { display: none; }
+@page { margin: 12mm; }
+@media print {
+  body { background: #fff; color: #000; padding: 0; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block; font-size: 10.5pt; line-height: 1.35; color: #000; }
+  #printArea h1 { font-size: 15pt; margin: 0 0 2pt; }
+  #printArea p { margin: 0 0 3pt; }
+  #printArea table { width: 100%; border-collapse: collapse; margin-top: 10pt; }
+  #printArea th, #printArea td { border: 0.6pt solid #666; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  #printArea th { background: #e8e8e8; font-weight: 600; }
+  #printArea td.m { font-family: var(--font-num); white-space: nowrap; }
+  #printArea tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<main class="app">
+  <header class="top">
+    <h1>Заявка на соревнования</h1>
+    <span class="save" id="saveState" role="status">Хранится в этом браузере</span>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Заявки"></nav>
+
+  <section class="card empty" id="emptyState">
+    <h2>Загрузите программу соревнований</h2>
+    <p>Организаторы присылают файл с программой в формате .lxf или .lef. Из него программа берёт старты, возрастные группы и дату для расчёта возраста.</p>
+    <ol>
+      <li>Загрузите файл соревнований.</li>
+      <li>Добавьте спортсменов и отметьте их старты с заявочным временем.</li>
+      <li>Сохраните заявку в .lxf и отправьте организаторам.</li>
+    </ol>
+    <button class="btn primary" id="emptyPick" type="button">Загрузить файл .lxf</button>
+    <p class="hint">Если у вас уже есть заявка в .lxf, загрузите её: список спортсменов восстановится, и его можно продолжить.</p>
+  </section>
+
+  <section id="compView" class="stack" hidden>
+    <div class="card meetbar" id="meetBar"></div>
+    <div id="pane" class="stack"></div>
+  </section>
+</main>
+
+<nav class="nav" id="nav" hidden aria-label="Разделы">
+  <div class="nav-in" role="tablist">
+    <button type="button" role="tab" data-t="athletes"><span class="nl">Спортсмены</span><span class="nb" id="nbA"></span></button>
+    <button type="button" role="tab" data-t="events"><span class="nl">Старты</span><span class="nb"></span></button>
+    <button type="button" role="tab" data-t="program"><span class="nl">Программа</span><span class="nb"></span></button>
+    <button type="button" role="tab" data-t="export"><span class="nl">Выгрузка</span><span class="nb" id="nbE"></span></button>
+  </div>
+</nav>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="sheet-head">
+    <button class="btn small" id="shClose" type="button">Отмена</button>
+    <h2 id="shTitle">Спортсмен</h2>
+    <button class="btn small primary" id="shSave" type="button">Сохранить</button>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-in">
+      <div class="grid2">
+        <label class="f"><span class="lbl">Фамилия</span>
+          <input class="in" id="shLast" type="text" maxlength="60" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Иванов">
+        </label>
+        <label class="f"><span class="lbl">Имя</span>
+          <input class="in" id="shFirst" type="text" maxlength="60" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Пётр">
+        </label>
+      </div>
+      <div class="f"><span class="lbl" id="gLbl">Пол</span>
+        <div class="gseg" id="shGender" role="group" aria-labelledby="gLbl">
+          <button type="button" data-g="F" aria-pressed="false">Женский</button>
+          <button type="button" data-g="M" aria-pressed="false">Мужской</button>
+        </div>
+      </div>
+      <label class="f"><span class="lbl">Дата рождения</span>
+        <input class="in" id="shBirth" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="14.03.2012">
+        <span class="hint" id="shAge"></span>
+      </label>
+      <div class="f">
+        <div class="sh-h"><span class="lbl">Старты и заявочное время</span><span class="cnt" id="shCount"></span></div>
+        <div id="shEvents"></div>
+      </div>
+      <p class="msg err" id="shMsg" role="alert"></p>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <div class="sheet-in">
+      <button class="btn" id="shMore" type="button">Сохранить и добавить ещё</button>
+      <button class="btn ghost-danger" id="shDel" type="button">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden>
+  <div class="toast-box" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button type="button" id="toastBtn" hidden></button>
+  </div>
+</div>
+
+<input type="file" id="fileIn" hidden>
+<div id="printArea"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var LS_DATA = 'zayavki:swim:v1', LS_ACTIVE = 'zayavki:swim:active';
+  var STROKE = { FREE: 'вольный стиль', BACK: 'на спине', BREAST: 'брасс', FLY: 'баттерфляй', MEDLEY: 'комплексное плавание' };
+  var STROKE_S = { FREE: 'вольный', BACK: 'на спине', BREAST: 'брасс', FLY: 'баттерфляй', MEDLEY: 'компл.' };
+
+  var comps = [], activeId = null, tab = 'athletes', query = '', showEmpty = false, confirmDel = false;
+  var fileMode = 'new', sheet = null, freshId = null, metaTimer = null;
+
+  /* ---------- basic helpers ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function plural(n, a, b, c) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return a;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return b;
+    return c;
+  }
+  function h(tag, props, kids) {
+    var e = document.createElement(tag);
+    if (props) {
+      for (var k in props) {
+        var v = props[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') e.className = v;
+        else if (k === 'text') e.textContent = v;
+        else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+        else e.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    (kids || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return e;
+  }
+  function active() { return comps.find(function (c) { return c.id === activeId; }) || null; }
+  function fixName(s) {
+    s = String(s || '').trim().replace(/\s+/g, ' ');
+    if (!s) return s;
+    if (s === s.toUpperCase() && s !== s.toLowerCase()) s = s.toLowerCase();
+    return s.replace(/(^|[\s-])(\p{L})/gu, function (m, p, ch) { return p + ch.toUpperCase(); });
+  }
+  var ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+
+  /* ---------- dates, times, ages ---------- */
+  function parseBirth(raw) {
+    var m = String(raw || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+    if (!m) return null;
+    var d = +m[1], mo = +m[2], y = +m[3], dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    if (y < 1900 || dt > new Date()) return null;
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  function birthShow(b) { return b && /^\d{4}-\d{2}-\d{2}$/.test(b) ? b.slice(8, 10) + '.' + b.slice(5, 7) + '.' + b.slice(0, 4) : ''; }
+  function fmtBirthInput(v) {
+    var d = v.replace(/\D/g, '').slice(0, 8);
+    if (d.length <= 2) return d;
+    if (d.length <= 4) return d.slice(0, 2) + '.' + d.slice(2);
+    return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4);
+  }
+  function fmtCs(cs) {
+    if (cs == null) return '';
+    var hh = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, c = cs % 100;
+    if (hh) return hh + ':' + pad2(m) + ':' + pad2(s) + ',' + pad2(c);
+    if (m) return m + ':' + pad2(s) + ',' + pad2(c);
+    return s + ',' + pad2(c);
+  }
+  function fmtLenexTime(cs) {
+    var hh = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, c = cs % 100;
+    return pad2(hh) + ':' + pad2(m) + ':' + pad2(s) + '.' + pad2(c);
+  }
+  function parseLenexTime(s) {
+    s = String(s || '').trim();
+    if (!s || /^nt$/i.test(s)) return null;
+    var p = s.split(':'), sec = p.pop(), mi = p.length ? +p.pop() : 0, hh = p.length ? +p.pop() : 0;
+    var sp = sec.split('.'), whole = +sp[0], frac = sp[1] ? Math.round(parseFloat('0.' + sp[1]) * 100) : 0;
+    var cs = ((hh * 60 + mi) * 60 + whole) * 100 + frac;
+    return isFinite(cs) && cs > 0 ? cs : null;
+  }
+  function parseInputTime(str) {
+    var s = String(str || '').trim().replace(/\./g, ',');
+    if (!s) return { ok: true, cs: null };
+    var parts = s.split(':');
+    if (parts.length > 3) return { ok: false };
+    var sec = parts.pop();
+    if (!/^\d{1,3}(,\d{1,3})?$/.test(sec)) return { ok: false };
+    if (parts.some(function (p) { return !/^\d{1,2}$/.test(p); })) return { ok: false };
+    var sp = sec.split(','), whole = +sp[0], frac = sp[1] ? Math.round(parseFloat('0.' + sp[1]) * 100) : 0;
+    var mi = 0, hh = 0;
+    if (parts.length === 1) mi = +parts[0];
+    if (parts.length === 2) { hh = +parts[0]; mi = +parts[1]; }
+    if (parts.length && (whole >= 60 || (parts.length === 2 && mi >= 60))) return { ok: false };
+    var cs = ((hh * 60 + mi) * 60 + whole) * 100 + frac;
+    return cs > 0 ? { ok: true, cs: cs } : { ok: true, cs: null };
+  }
+  function maskTime(d) {
+    if (!d) return '';
+    var cc = d.length === 1 ? '0' + d : d.slice(-2);
+    var rest = d.length <= 2 ? '' : d.slice(0, -2);
+    if (!rest) return '0,' + cc;
+    if (rest.length <= 2) return rest + ',' + cc;
+    var ss = rest.slice(-2), head = rest.slice(0, -2);
+    if (head.length <= 2) return head + ':' + ss + ',' + cc;
+    return head.slice(0, -2) + ':' + head.slice(-2) + ':' + ss + ',' + cc;
+  }
+  function bindTimeMask(inp, onChange) {
+    var manual = false;
+    inp.addEventListener('input', function (e) {
+      var v = inp.value;
+      if (!v) { manual = false; onChange(v); return; }
+      var t = e.inputType || '', d = e.data || '';
+      if (t === 'insertText' && d && !/^\d+$/.test(d)) manual = true;
+      else if (t.indexOf('insertFromPaste') === 0 && /\D/.test(v)) manual = true;
+      if (!manual) {
+        var m = maskTime(v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7));
+        if (m !== v) inp.value = m;
+      }
+      inp.removeAttribute('aria-invalid');
+      onChange(inp.value);
+    });
+  }
+  function ageAt(birth, c) {
+    var ad = c.meet.agedate, ref = ad && ad.value ? ad.value : (c.meet.sessions[0] && c.meet.sessions[0].date) || '';
+    if (!ref || !birth) return null;
+    var age = +ref.slice(0, 4) - +birth.slice(0, 4);
+    if (ad && /^DATE$/i.test(ad.type) && ref.slice(5) < birth.slice(5)) age--;
+    return age;
+  }
+
+  /* ---------- program helpers ---------- */
+  function evMap(c) { var m = {}; c.events.forEach(function (e) { m[e.id] = e; }); return m; }
+  function genderRu(g) { return g === 'M' ? 'Муж.' : g === 'F' ? 'Жен.' : 'Смеш.'; }
+  function evLabel(e) { return e.distance + ' м ' + (STROKE[e.stroke] || e.sname || ''); }
+  function evShort(e) { return e.distance + ' ' + (STROKE_S[e.stroke] || e.sname || ''); }
+  function groupLabel(g) {
+    if (g.max < 0) return g.min + '+';
+    if (g.min < 0) return 'до ' + g.max;
+    return g.min === g.max ? String(g.min) : g.min + '–' + g.max;
+  }
+  function groupsLabel(e) { return e.ages.length ? e.ages.map(groupLabel).join(', ') : 'без групп'; }
+  function groupFor(e, age) {
+    for (var i = 0; i < e.ages.length; i++) {
+      var g = e.ages[i];
+      if ((g.min < 0 || age >= g.min) && (g.max < 0 || age <= g.max)) return g;
+    }
+    return null;
+  }
+  function fitsAge(e, age) { return !e.ages.length || age == null || !!groupFor(e, age); }
+  function fitsGender(e, g) { return !e.gender || e.gender === 'X' || e.gender === g; }
+  function dateRu(s, opt) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || '';
+    return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString('ru-RU', opt || { weekday: 'short', day: 'numeric', month: 'long' });
+  }
+  function sessLabel(s) {
+    var parts = ['Сессия ' + s.number];
+    if (s.date) parts.push(dateRu(s.date));
+    if (s.time) parts.push(s.time);
+    if (s.name) parts.push(s.name);
+    return parts.join(' · ');
+  }
+  function meetDates(c) {
+    var ds = c.meet.sessions.map(function (s) { return s.date; }).filter(Boolean).sort();
+    if (!ds.length) return '';
+    var a = dateRu(ds[0], { day: 'numeric', month: 'long', year: 'numeric' });
+    return ds[ds.length - 1] === ds[0] ? a : dateRu(ds[0], { day: 'numeric', month: 'long' }) + ' – ' + dateRu(ds[ds.length - 1], { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function sortedAthletes(c) {
+    return c.athletes.slice().sort(function (a, b) {
+      return a.last.localeCompare(b.last, 'ru') || a.first.localeCompare(b.first, 'ru');
+    });
+  }
+  function entriesSorted(c, a) {
+    var m = evMap(c);
+    return a.entries.slice().sort(function (x, y) {
+      var ex = m[x.eventId], ey = m[y.eventId];
+      return (ex ? ex.number : 9999) - (ey ? ey.number : 9999);
+    });
+  }
+
+  /* ---------- checks ---------- */
+  function problemsFor(c, a) {
+    var P = [], m = evMap(c), age = a.birth ? ageAt(a.birth, c) : null, perSess = {}, noTime = 0;
+    if (!a.birth) P.push({ lvl: 'err', t: 'Не указана дата рождения' });
+    if (!a.entries.length) P.push({ lvl: 'warn', t: 'Нет стартов' });
+    a.entries.forEach(function (en) {
+      var e = m[en.eventId];
+      if (!e) { P.push({ lvl: 'err', t: 'Старта нет в программе (id ' + en.eventId + ')' }); return; }
+      if (!fitsGender(e, a.gender)) P.push({ lvl: 'err', t: 'Старт № ' + e.number + ' только для категории «' + genderRu(e.gender) + '»' });
+      else if (age != null && !fitsAge(e, age)) P.push({ lvl: 'warn', t: 'Старт № ' + e.number + ': возраст ' + age + ' не входит в группы ' + groupsLabel(e) });
+      perSess[e.sess] = (perSess[e.sess] || 0) + 1;
+      if (en.cs == null) noTime++;
+    });
+    var L = c.limits || {};
+    if (L.total && a.entries.length > L.total) P.push({ lvl: 'warn', t: 'Стартов ' + a.entries.length + ' при лимите ' + L.total });
+    if (L.session) Object.keys(perSess).forEach(function (k) {
+      if (perSess[k] > L.session) P.push({ lvl: 'warn', t: 'В сессии ' + k + ' стартов ' + perSess[k] + ' при лимите ' + L.session });
+    });
+    if (noTime) P.push({ lvl: 'note', t: 'Без заявочного времени: ' + noTime });
+    return P;
+  }
+  function badCount(P) { return P.filter(function (p) { return p.lvl !== 'note'; }).length; }
+  function allProblems(c) {
+    var out = [];
+    c.athletes.forEach(function (a) {
+      problemsFor(c, a).forEach(function (p) { out.push({ a: a, lvl: p.lvl, t: p.t }); });
+    });
+    return out;
+  }
+
+  /* ---------- storage ---------- */
+  function save() {
+    var ok = lsSet(LS_DATA, JSON.stringify(comps));
+    if (activeId) lsSet(LS_ACTIVE, activeId);
+    var s = $('saveState');
+    s.className = 'save' + (ok ? '' : ' bad');
+    s.textContent = ok ? 'Хранится в этом браузере' : 'Не удалось сохранить: память браузера заполнена';
+    if (!ok) toast('Не удалось сохранить. Скачайте .lxf, чтобы не потерять заявку.');
+  }
+  function saveSoon() { clearTimeout(metaTimer); metaTimer = setTimeout(save, 400); }
+  function load() {
+    try { comps = JSON.parse(lsGet(LS_DATA) || '[]') || []; } catch (e) { comps = []; }
+    var st = lsGet(LS_ACTIVE);
+    activeId = comps.some(function (c) { return c.id === st; }) ? st : (comps[0] ? comps[0].id : null);
+  }
+
+  /* ---------- zip / encoding ---------- */
+  function inflateRaw(data) {
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('Браузер не умеет распаковывать архивы. Обновите его или распакуйте файл и загрузите .lef.'));
+    var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function unzipFirst(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1, i;
+    for (i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return Promise.reject(new Error('Это не архив .lxf'));
+    var count = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), pick = null, any = null;
+    for (var n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      var nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+      var nm = '';
+      for (i = 0; i < nlen; i++) nm += String.fromCharCode(u8[p + 46 + i]);
+      var rec = { method: method, csize: csize, lho: lho };
+      if (!/\/$/.test(nm)) { if (!any) any = rec; if (!pick && /\.(lef|xml)$/i.test(nm)) pick = rec; }
+      p += 46 + nlen + elen + clen;
+    }
+    var r = pick || any;
+    if (!r) return Promise.reject(new Error('В архиве нет файла соревнований'));
+    var start = r.lho + 30 + dv.getUint16(r.lho + 26, true) + dv.getUint16(r.lho + 28, true);
+    var data = u8.subarray(start, start + r.csize);
+    if (r.method === 0) return Promise.resolve(data);
+    if (r.method === 8) return inflateRaw(data);
+    return Promise.reject(new Error('Неподдерживаемый способ сжатия'));
+  }
+  var CRC_T = null;
+  function crc32(u8) {
+    if (!CRC_T) {
+      CRC_T = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_T[n] = c >>> 0; }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function makeZip(name, data) {
+    var nb = []; for (var i = 0; i < name.length; i++) nb.push(name.charCodeAt(i) & 0x7F);
+    var now = new Date(), tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var dt = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var crc = crc32(data), size = data.length, n = nb.length;
+    var out = new Uint8Array(30 + n + size + 46 + n + 22), dv = new DataView(out.buffer), o = 0;
+    dv.setUint32(o, 0x04034b50, true); dv.setUint16(o + 4, 20, true); dv.setUint16(o + 6, 0, true); dv.setUint16(o + 8, 0, true);
+    dv.setUint16(o + 10, tm, true); dv.setUint16(o + 12, dt, true); dv.setUint32(o + 14, crc, true); dv.setUint32(o + 18, size, true);
+    dv.setUint32(o + 22, size, true); dv.setUint16(o + 26, n, true); dv.setUint16(o + 28, 0, true); o += 30;
+    out.set(nb, o); o += n; out.set(data, o); o += size;
+    var cd = o;
+    dv.setUint32(o, 0x02014b50, true); dv.setUint16(o + 4, 20, true); dv.setUint16(o + 6, 20, true); dv.setUint16(o + 8, 0, true); dv.setUint16(o + 10, 0, true);
+    dv.setUint16(o + 12, tm, true); dv.setUint16(o + 14, dt, true); dv.setUint32(o + 16, crc, true); dv.setUint32(o + 20, size, true);
+    dv.setUint32(o + 24, size, true); dv.setUint16(o + 28, n, true); dv.setUint16(o + 30, 0, true); dv.setUint16(o + 32, 0, true);
+    dv.setUint16(o + 34, 0, true); dv.setUint16(o + 36, 0, true); dv.setUint32(o + 38, 0, true); dv.setUint32(o + 42, 0, true); o += 46;
+    out.set(nb, o); o += n;
+    dv.setUint32(o, 0x06054b50, true); dv.setUint16(o + 4, 0, true); dv.setUint16(o + 6, 0, true); dv.setUint16(o + 8, 1, true);
+    dv.setUint16(o + 10, 1, true); dv.setUint32(o + 12, 46 + n, true); dv.setUint32(o + 16, cd, true); dv.setUint16(o + 20, 0, true);
+    return out;
+  }
+  var CP1251 = { 0x401: 0xA8, 0x451: 0xB8, 0x404: 0xAA, 0x454: 0xBA, 0x406: 0xB2, 0x456: 0xB3, 0x407: 0xAF, 0x457: 0xBF, 0x2116: 0xB9,
+    0xAB: 0xAB, 0xBB: 0xBB, 0xA0: 0xA0, 0xB0: 0xB0, 0x2013: 0x96, 0x2014: 0x97, 0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2026: 0x85, 0x2022: 0x95 };
+  function encode1251(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var cp = str.codePointAt(i); if (cp > 0xFFFF) i++;
+      var b = cp < 0x80 ? cp : (cp >= 0x410 && cp <= 0x44F) ? cp - 0x410 + 0xC0 : (CP1251[cp] != null ? CP1251[cp] : -1);
+      if (b >= 0) out.push(b);
+      else { var ref = '&#' + cp + ';'; for (var j = 0; j < ref.length; j++) out.push(ref.charCodeAt(j)); }
+    }
+    return new Uint8Array(out);
+  }
+  function decodeXml(u8) {
+    var head = ''; for (var i = 0; i < Math.min(200, u8.length); i++) head += String.fromCharCode(u8[i]);
+    var m = head.match(/encoding\s*=\s*["']([^"']+)["']/i), enc = m ? m[1] : 'utf-8';
+    if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) enc = 'utf-8';
+    try { return new TextDecoder(enc).decode(u8); } catch (e) { return new TextDecoder('utf-8').decode(u8); }
+  }
+
+  /* ---------- Lenex import ---------- */
+  function kids(el, name) { return Array.prototype.filter.call(el.children, function (n) { return n.nodeName === name; }); }
+  function attrsExcept(el, skip) {
+    var o = {};
+    Array.prototype.forEach.call(el.attributes, function (a) { if (skip.indexOf(a.name) < 0) o[a.name] = a.value; });
+    return o;
+  }
+  function parseLenex(text) {
+    text = text.replace(/^﻿/, '').replace(/^\s*<\?xml[^>]*\?>/, '');
+    var doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('файл повреждён или не является файлом Lenex');
+    var root = doc.documentElement;
+    if (!root || root.nodeName !== 'LENEX') throw new Error('это не файл соревнований Lenex');
+    var meetsEl = kids(root, 'MEETS')[0], meet = meetsEl && kids(meetsEl, 'MEET')[0];
+    if (!meet) throw new Error('в файле нет описания соревнований');
+    var ad = kids(meet, 'AGEDATE')[0];
+    var info = {
+      name: meet.getAttribute('name') || 'Соревнования', city: meet.getAttribute('city') || '', course: meet.getAttribute('course') || '',
+      agedate: ad ? { value: ad.getAttribute('value') || '', type: ad.getAttribute('type') || 'YEAR' } : null, sessions: []
+    };
+    var events = [], hidden = 0;
+    kids(meet, 'SESSIONS').forEach(function (ss) {
+      kids(ss, 'SESSION').forEach(function (se) {
+        var s = { number: se.getAttribute('number') || String(info.sessions.length + 1), date: se.getAttribute('date') || '', time: se.getAttribute('daytime') || '', name: se.getAttribute('name') || '' };
+        info.sessions.push(s);
+        kids(se, 'EVENTS').forEach(function (es) {
+          kids(es, 'EVENT').forEach(function (ev) {
+            var sw = kids(ev, 'SWIMSTYLE')[0], ages = [];
+            kids(ev, 'AGEGROUPS').forEach(function (ag) {
+              kids(ag, 'AGEGROUP').forEach(function (g) {
+                var mn = parseInt(g.getAttribute('agemin'), 10), mx = parseInt(g.getAttribute('agemax'), 10);
+                ages.push({ min: isNaN(mn) ? -1 : mn, max: isNaN(mx) ? -1 : mx });
+              });
+            });
+            ages.sort(function (a, b) { return a.min - b.min; });
+            var prev = ev.getAttribute('preveventid'), relay = sw ? parseInt(sw.getAttribute('relaycount') || '1', 10) : 1;
+            var e = {
+              id: ev.getAttribute('eventid'), number: parseInt(ev.getAttribute('number'), 10) || 0, order: parseInt(ev.getAttribute('order'), 10) || 0,
+              gender: ev.getAttribute('gender') || '', round: ev.getAttribute('round') || '', sess: s.number,
+              distance: sw ? parseInt(sw.getAttribute('distance'), 10) || 0 : 0, stroke: sw ? sw.getAttribute('stroke') || '' : '', sname: sw ? sw.getAttribute('name') || '' : '',
+              ages: ages, entry: relay <= 1 && (!prev || prev === '-1')
+            };
+            if (!e.entry) hidden++;
+            events.push(e);
+          });
+        });
+      });
+    });
+    if (!events.length) throw new Error('в файле нет стартов');
+    events.sort(function (a, b) { return a.number - b.number; });
+    var club = { name: '', contact: '', attrs: {} }, athletes = [], clubCount = 0;
+    var cl = kids(meet, 'CLUBS')[0];
+    if (cl) {
+      var clubs = kids(cl, 'CLUB'); clubCount = clubs.length;
+      if (clubs[0]) {
+        var c0 = clubs[0], ct = kids(c0, 'CONTACT')[0];
+        club.name = c0.getAttribute('name') || ''; club.contact = ct ? ct.getAttribute('name') || '' : '';
+        club.attrs = attrsExcept(c0, ['name']);
+        kids(c0, 'ATHLETES').forEach(function (as) {
+          kids(as, 'ATHLETE').forEach(function (at) {
+            var a = {
+              id: uid(), last: fixName(at.getAttribute('lastname')), first: fixName(at.getAttribute('firstname')),
+              gender: at.getAttribute('gender') === 'F' ? 'F' : 'M', birth: /^\d{4}-\d{2}-\d{2}/.test(at.getAttribute('birthdate') || '') ? at.getAttribute('birthdate').slice(0, 10) : '',
+              x: attrsExcept(at, ['lastname', 'firstname', 'gender', 'athleteid', 'birthdate']), entries: []
+            };
+            kids(at, 'ENTRIES').forEach(function (es) {
+              kids(es, 'ENTRY').forEach(function (en) {
+                var inner = Array.prototype.map.call(en.children, function (k) { return new XMLSerializer().serializeToString(k); }).join('');
+                a.entries.push({ eventId: en.getAttribute('eventid'), cs: parseLenexTime(en.getAttribute('entrytime')), x: attrsExcept(en, ['eventid', 'entrytime']), inner: inner });
+              });
+            });
+            athletes.push(a);
+          });
+        });
+      }
+      meet.removeChild(cl);
+    }
+    var meetXml = new XMLSerializer().serializeToString(meet);
+    return { info: info, events: events, hidden: hidden, club: club, athletes: athletes, clubCount: clubCount, meetXml: meetXml,
+      lenex: { version: root.getAttribute('version') || '2.0', revisiondate: root.getAttribute('revisiondate') || '' } };
+  }
+  function readFile(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var u8 = new Uint8Array(buf);
+      var p = (u8[0] === 0x50 && u8[1] === 0x4B) ? unzipFirst(buf) : Promise.resolve(u8);
+      return p.then(function (bytes) { return parseLenex(decodeXml(bytes)); });
+    });
+  }
+
+  /* ---------- Lenex export ---------- */
+  function xa(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\r\n\t]+/g, ' '); }
+  function xattrs(o) { var s = ''; Object.keys(o || {}).forEach(function (k) { s += ' ' + k + '="' + xa(o[k]) + '"'; }); return s; }
+  function buildClubsXml(c) {
+    var L = ['   <CLUBS>', '    <CLUB name="' + xa(c.club.name) + '"' + xattrs(c.club.attrs) + '>'];
+    if (c.club.contact) L.push('     <CONTACT name="' + xa(c.club.contact) + '" />');
+    L.push('     <ATHLETES>');
+    sortedAthletes(c).forEach(function (a, i) {
+      var open = '      <ATHLETE lastname="' + xa(a.last) + '" firstname="' + xa(a.first) + '" gender="' + a.gender + '" athleteid="' + (i + 1) + '" birthdate="' + xa(a.birth) + '"' + xattrs(a.x);
+      var es = entriesSorted(c, a);
+      if (!es.length) { L.push(open + ' />'); return; }
+      L.push(open + '>', '       <ENTRIES>');
+      es.forEach(function (en) {
+        var t = en.cs == null ? 'NT' : fmtLenexTime(en.cs), at = '        <ENTRY eventid="' + xa(en.eventId) + '" entrytime="' + t + '"' + xattrs(en.x);
+        L.push(en.inner ? at + '>' + en.inner + '</ENTRY>' : at + ' />');
+      });
+      L.push('       </ENTRIES>', '      </ATHLETE>');
+    });
+    L.push('     </ATHLETES>', '    </CLUB>', '   </CLUBS>');
+    return L.join('\n');
+  }
+  function buildLenex(c) {
+    var clubs = buildClubsXml(c), mx = c.meetXml, i = mx.lastIndexOf('</MEET>');
+    if (i >= 0) mx = mx.slice(0, i).replace(/\s+$/, '') + '\n' + clubs + '\n  </MEET>';
+    else mx = mx.replace(/\s*\/>\s*$/, '>') + '\n' + clubs + '\n  </MEET>';
+    var d = new Date(), created = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    var xml = '<?xml version="1.0" encoding="Windows-1251"?>\n<LENEX' + (c.lenex.revisiondate ? ' revisiondate="' + xa(c.lenex.revisiondate) + '"' : '') + ' created="' + created + '" version="' + xa(c.lenex.version || '2.0') + '">\n <MEETS>\n  ' +
+      mx + '\n </MEETS>\n <CONSTRUCTOR name="Заявка на соревнования" version="1.0">\n  <CONTACT name="Заявка на соревнования" />\n </CONSTRUCTOR>\n</LENEX>\n';
+    return xml.replace(/\n/g, '\r\n');
+  }
+  function lxfBytes(c) { return makeZip('zayavka.lef', encode1251(buildLenex(c))); }
+  function defaultFileName(c) {
+    var n = (c.club.name || 'команда').replace(/[\\/:*?"<>|]+/g, '').trim().replace(/\s+/g, '_');
+    return 'Заявка_' + n;
+  }
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  function hideToast() { $('toast').hidden = true; }
+  function toast(msg, label, fn) {
+    $('toastMsg').textContent = msg;
+    var b = $('toastBtn');
+    if (label) { b.hidden = false; b.textContent = label; b.onclick = function () { hideToast(); fn(); }; }
+    else { b.hidden = true; b.onclick = null; }
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, label ? 7000 : 4000);
+  }
+
+  /* ---------- import actions ---------- */
+  function pickFile(mode) { fileMode = mode; $('fileIn').value = ''; $('fileIn').click(); }
+  function onFile() {
+    var f = $('fileIn').files && $('fileIn').files[0];
+    if (!f) return;
+    readFile(f).then(function (r) {
+      if (fileMode === 'program' && active()) applyProgram(active(), r);
+      else createComp(r);
+    }).catch(function (e) { toast('Не удалось открыть файл: ' + (e && e.message ? e.message : 'неизвестная ошибка')); });
+  }
+  function createComp(r) {
+    var c = {
+      id: uid(), createdAt: Date.now(), meet: r.info, events: r.events, meetXml: r.meetXml, lenex: r.lenex,
+      club: r.club, limits: { total: 3, session: 0 }, athletes: r.athletes
+    };
+    comps.push(c); activeId = c.id; tab = 'athletes'; query = ''; confirmDel = false;
+    save(); render();
+    var msg = 'Программа загружена: ' + r.events.filter(function (e) { return e.entry; }).length + ' стартов';
+    if (r.athletes.length) msg += ', спортсменов: ' + r.athletes.length;
+    if (r.clubCount > 1) msg += '. В файле несколько команд, загружена первая.';
+    toast(msg);
+    window.scrollTo(0, 0);
+  }
+  function applyProgram(c, r) {
+    c.meet = r.info; c.events = r.events; c.meetXml = r.meetXml; c.lenex = r.lenex;
+    var ids = evMap(c), lost = 0;
+    c.athletes.forEach(function (a) { a.entries.forEach(function (en) { if (!ids[en.eventId]) lost++; }); });
+    save(); render();
+    toast(lost ? 'Программа обновлена. Стартов, которых больше нет в программе: ' + lost + ' (см. «Выгрузка»)' : 'Программа обновлена, заявки сохранены');
+  }
+
+  /* ---------- render: frame ---------- */
+  function render() {
+    var c = active();
+    $('emptyState').hidden = !!c;
+    $('compView').hidden = !c;
+    $('nav').hidden = !c;
+    renderTabs();
+    if (!c) return;
+    renderMeetBar(c);
+    renderNav(c);
+    renderPane(c);
+  }
+  function renderTabs() {
+    var box = $('tabs'); box.replaceChildren();
+    comps.forEach(function (c) {
+      var b = h('button', { class: 'tab', type: 'button', 'aria-current': c.id === activeId ? 'true' : 'false', onclick: function () {
+        activeId = c.id; tab = 'athletes'; query = ''; confirmDel = false; save(); render(); window.scrollTo(0, 0);
+      } }, [h('span', { class: 'tn', text: c.meet.name }), h('span', { class: 'tc', text: String(c.athletes.length) })]);
+      box.appendChild(b);
+    });
+    if (comps.length) box.appendChild(h('button', { class: 'tab add', type: 'button', onclick: function () { pickFile('new'); } }, ['+ Загрузить файл']));
+    box.hidden = !comps.length;
+  }
+  function renderMeetBar(c) {
+    var bar = $('meetBar'); bar.replaceChildren();
+    bar.appendChild(h('b', { text: c.meet.name }));
+    var bits = [c.meet.city, meetDates(c)].filter(Boolean).join(' · ');
+    if (bits) bar.appendChild(h('span', { text: bits }));
+    bar.appendChild(h('span', { text: c.club.name ? 'Команда: ' + c.club.name : 'Команда не указана' }));
+  }
+  function renderNav(c) {
+    var P = allProblems(c).filter(function (p) { return p.lvl !== 'note'; }).length;
+    $('nbA').textContent = c.athletes.length ? String(c.athletes.length) : '';
+    var nbE = $('nbE'); nbE.textContent = P ? '! ' + P : ''; nbE.className = 'nb' + (P ? ' warn' : '');
+    Array.prototype.forEach.call($('nav').querySelectorAll('button[data-t]'), function (b) {
+      b.setAttribute('aria-selected', b.dataset.t === tab ? 'true' : 'false');
+    });
+  }
+  function renderPane(c) {
+    var pane = $('pane'); pane.replaceChildren();
+    if (tab === 'athletes') renderAthletes(c, pane);
+    else if (tab === 'events') renderEvents(c, pane);
+    else if (tab === 'program') renderProgram(c, pane);
+    else renderExport(c, pane);
+  }
+
+  /* ---------- pane: athletes ---------- */
+  function renderAthletes(c, pane) {
+    pane.appendChild(h('div', { class: 'toolbar' }, [
+      h('button', { class: 'btn primary', type: 'button', onclick: function () { openSheet(null); } }, ['+ Спортсмен']),
+      h('input', { class: 'in', id: 'q', type: 'search', placeholder: 'Поиск по фамилии', 'aria-label': 'Поиск по фамилии', autocomplete: 'off', value: query, oninput: function () { query = this.value; renderList(c); } })
+    ]));
+    if (!c.club.name) {
+      pane.appendChild(h('div', { class: 'banner' }, [h('span', { text: 'Не указано название команды. Оно нужно для файла заявки.' }),
+        h('button', { type: 'button', onclick: function () { setTab('program'); } }, ['Указать'])]));
+    }
+    pane.appendChild(h('div', { class: 'card alist', id: 'alist' }));
+    renderList(c);
+  }
+  function renderList(c) {
+    var box = $('alist'); if (!box) return;
+    box.replaceChildren();
+    var q = query.trim().toLowerCase(), m = evMap(c);
+    var list = sortedAthletes(c).filter(function (a) { return !q || (a.last + ' ' + a.first).toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) {
+      box.appendChild(h('div', { class: 'emptyrow', text: c.athletes.length ? 'Никого не найдено.' : 'Пока нет спортсменов. Нажмите «+ Спортсмен», чтобы добавить первого.' }));
+      return;
+    }
+    box.appendChild(h('div', { class: 'ahead' }, [h('span', { text: '№' }), h('span', { text: 'Спортсмен' }), h('span', { text: 'Рождение' }), h('span', { text: 'Старты' }), h('span', { class: 'sr-only', text: 'Действия' })]));
+    list.forEach(function (a, i) {
+      var P = problemsFor(c, a), bad = badCount(P), hasErr = P.some(function (p) { return p.lvl === 'err'; });
+      var age = a.birth ? ageAt(a.birth, c) : null;
+      var nm = h('div', { class: 'nm' }, [a.last + ' ', h('span', { text: a.first })]);
+      if (bad) nm.appendChild(h('span', { class: 'flag' + (hasErr ? ' err' : ''), title: P.filter(function (p) { return p.lvl !== 'note'; }).map(function (p) { return p.t; }).join('\n'), text: 'Проверить' }));
+      var chips;
+      var es = entriesSorted(c, a);
+      if (es.length) {
+        chips = h('div', { class: 'chips' }, es.map(function (en) {
+          var e = m[en.eventId], badChip = !e || !fitsGender(e, a.gender);
+          return h('span', { class: 'chip' + (badChip ? ' bad' : '') }, [
+            h('span', { class: 'cn', text: '№' + (e ? e.number : '?') }), e ? evShort(e) : 'нет в программе',
+            h('span', { class: 'ct' + (en.cs == null ? ' none' : ''), text: en.cs == null ? '—' : fmtCs(en.cs) })
+          ]);
+        }));
+      } else chips = h('div', { class: 'nostart', text: 'Нет стартов' });
+      var row = h('div', { class: 'arow' + (a.id === freshId ? ' fresh' : ''), role: 'button', tabindex: '0', 'aria-label': 'Изменить: ' + a.last + ' ' + a.first,
+        onclick: function () { openSheet(a.id); }, onkeydown: function (e) { if (e.key === 'Enter' && e.target === row) openSheet(a.id); } }, [
+        h('span', { class: 'n', text: String(i + 1) }), nm,
+        h('span', { class: 'bd', text: (a.gender === 'F' ? 'Ж ' : 'М ') + birthShow(a.birth) + (age != null ? ' (' + age + ')' : '') }),
+        chips,
+        h('span', { class: 'act' }, [(function () {
+          var b = h('button', { class: 'icon-btn', type: 'button', title: 'Удалить', 'aria-label': 'Удалить: ' + a.last + ' ' + a.first, onclick: function (e) { e.stopPropagation(); removeAthlete(a.id); } });
+          b.innerHTML = ICON_DEL; return b;
+        })()])
+      ]);
+      box.appendChild(row);
+    });
+    if (freshId) {
+      var fr = box.querySelector('.arow.fresh'); if (fr) fr.scrollIntoView({ block: 'nearest' });
+      freshId = null;
+    }
+  }
+  function removeAthlete(id) {
+    var c = active(), i = c.athletes.findIndex(function (a) { return a.id === id; });
+    if (i < 0) return;
+    var a = c.athletes.splice(i, 1)[0], cid = c.id;
+    save(); render();
+    toast('Удалён: ' + a.last + ' ' + a.first, 'Отменить', function () {
+      var cc = comps.find(function (x) { return x.id === cid; });
+      if (!cc) return;
+      cc.athletes.push(a); save(); render();
+    });
+  }
+  function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
+
+  /* ---------- pane: events ---------- */
+  function renderEvents(c, pane) {
+    var m = {}; c.athletes.forEach(function (a) { a.entries.forEach(function (en) { (m[en.eventId] = m[en.eventId] || []).push({ a: a, en: en }); }); });
+    pane.appendChild(h('div', { class: 'toolbar' }, [h('label', { class: 'row hint' }, [
+      h('input', { type: 'checkbox', checked: showEmpty ? true : null, onchange: function () { showEmpty = this.checked; renderPane(c); } }), 'Показывать старты без заявок'])]));
+    var any = false;
+    c.meet.sessions.forEach(function (s) {
+      var evs = c.events.filter(function (e) { return e.entry && e.sess === s.number && (showEmpty || m[e.id]); });
+      if (!evs.length) return;
+      any = true;
+      var total = evs.reduce(function (n, e) { return n + (m[e.id] ? m[e.id].length : 0); }, 0);
+      var d = h('details', { class: 'sess', open: true }, [h('summary', null, [h('span', { text: sessLabel(s) }), h('small', { text: total + ' ' + plural(total, 'заявка', 'заявки', 'заявок') })])]);
+      evs.forEach(function (e) {
+        var rows = (m[e.id] || []).slice().sort(function (x, y) {
+          var a = x.en.cs == null ? Infinity : x.en.cs, b = y.en.cs == null ? Infinity : y.en.cs;
+          return a === b ? x.a.last.localeCompare(y.a.last, 'ru') : a - b;
+        });
+        var blk = h('div', { class: 'evblock' }, [h('h3', null, [h('span', { text: '№ ' + e.number + ' · ' + evLabel(e) }), h('small', { text: genderRu(e.gender) })])]);
+        if (rows.length) {
+          blk.appendChild(h('ol', null, rows.map(function (r, i) {
+            return h('li', null, [h('span', { class: 'r', text: String(i + 1) }), h('span', null, [r.a.last + ' ' + r.a.first + ' ', h('span', { class: 'y', text: r.a.birth ? r.a.birth.slice(0, 4) : '' })]),
+              h('span', { class: 't' + (r.en.cs == null ? ' none' : ''), text: r.en.cs == null ? '—' : fmtCs(r.en.cs) })]);
+          })));
+        } else blk.appendChild(h('div', { class: 'empt', text: 'Заявок нет' }));
+        d.appendChild(blk);
+      });
+      pane.appendChild(d);
+    });
+    if (!any) pane.appendChild(h('div', { class: 'card emptyrow', text: 'Заявок на старты пока нет.' }));
+  }
+
+  /* ---------- pane: program ---------- */
+  function courseRu(v) { return v === 'LCM' ? 'длинная вода, 50 м' : v === 'SCM' ? 'короткая вода, 25 м' : v === 'SCY' ? 'ярды, 25' : v; }
+  function renderProgram(c, pane) {
+    var cnt = c.events.filter(function (e) { return e.entry; }).length;
+    var ad = c.meet.agedate;
+    var facts = h('dl', { class: 'facts' });
+    [['Название', c.meet.name], ['Город', c.meet.city], ['Даты', meetDates(c)], ['Бассейн', courseRu(c.meet.course)],
+      ['Возраст считается', ad && ad.value ? (/^DATE$/i.test(ad.type) ? 'на ' + dateRu(ad.value, { day: 'numeric', month: 'long', year: 'numeric' }) : 'по году: ' + ad.value.slice(0, 4)) : ''],
+      ['Стартов в программе', String(cnt) + (c.events.length > cnt ? ' (эстафеты и финалы не заявляются)' : '')]
+    ].forEach(function (r) { if (r[1]) { facts.appendChild(h('dt', { text: r[0] })); facts.appendChild(h('dd', { text: r[1] })); } });
+    pane.appendChild(h('div', { class: 'card pad' }, [h('h2', { text: 'Соревнования' }), facts,
+      h('div', { class: 'row', style: 'margin-top:12px' }, [h('button', { class: 'btn small', type: 'button', onclick: function () { pickFile('program'); } }, ['Обновить программу из файла'])]),
+      h('p', { class: 'hint', style: 'margin-top:8px', text: 'Если организаторы изменили программу, загрузите новый файл: спортсмены и заявки сохранятся.' })]));
+
+    var nameIn = h('input', { class: 'in', id: 'clubName', type: 'text', maxlength: '120', value: c.club.name, placeholder: 'Например, СШОР «Нептун»', autocomplete: 'off', oninput: function () { c.club.name = this.value; renderMeetBar(c); saveSoon(); } });
+    var contIn = h('input', { class: 'in', id: 'clubContact', type: 'text', maxlength: '120', value: c.club.contact, placeholder: 'Организация или тренер', autocomplete: 'off', oninput: function () { c.club.contact = this.value; saveSoon(); } });
+    pane.appendChild(h('div', { class: 'card pad stack' }, [h('h2', { text: 'Команда' }),
+      h('label', { class: 'f' }, [h('span', { class: 'lbl', text: 'Название команды (клуба)' }), nameIn]),
+      h('label', { class: 'f' }, [h('span', { class: 'lbl', text: 'Контакт' }), contIn])]));
+
+    function lim(key, label) {
+      return h('label', { class: 'f' }, [h('span', { class: 'lbl', text: label }), h('input', { class: 'in', type: 'text', inputmode: 'numeric', maxlength: '2', placeholder: 'нет', value: c.limits[key] ? String(c.limits[key]) : '',
+        oninput: function () { this.value = this.value.replace(/\D/g, '').slice(0, 2); c.limits[key] = +this.value || 0; saveSoon(); renderNav(c); } })]);
+    }
+    pane.appendChild(h('div', { class: 'card pad stack' }, [h('h2', { text: 'Лимиты стартов' }),
+      h('div', { class: 'grid2 keep' }, [lim('total', 'На спортсмена'), lim('session', 'В одну сессию')]),
+      h('p', { class: 'hint', text: 'Если у спортсмена больше стартов, во вкладке «Выгрузка» появится предупреждение. Пустое поле: без ограничения. Проверьте лимит в положении о соревнованиях.' })]));
+
+    var prog = h('div', { class: 'card pad' }, [h('h2', { text: 'Программа стартов' })]);
+    c.meet.sessions.forEach(function (s) {
+      var evs = c.events.filter(function (e) { return e.sess === s.number; });
+      if (!evs.length) return;
+      var d = h('details', { class: 'sess', style: 'margin-bottom:8px' }, [h('summary', null, [h('span', { text: sessLabel(s) }), h('small', { text: evs.length + ' ' + plural(evs.length, 'старт', 'старта', 'стартов') })])]);
+      var inner = h('div', { class: 'evblock' });
+      evs.forEach(function (e) {
+        inner.appendChild(h('div', { class: 'prog-ev' }, [h('span', { class: 'pn', text: '№ ' + e.number }), h('span', { text: evLabel(e) + ' · ' + genderRu(e.gender) + (e.entry ? '' : ' (не заявляется)') }), h('small', { text: 'Группы: ' + groupsLabel(e) })]));
+      });
+      d.appendChild(inner); prog.appendChild(d);
+    });
+    pane.appendChild(prog);
+
+    var del = h('div', { class: 'row' });
+    if (!confirmDel) del.appendChild(h('button', { class: 'btn ghost-danger', type: 'button', onclick: function () { confirmDel = true; renderPane(c); } }, ['Удалить эту заявку']));
+    else {
+      del.appendChild(h('span', { class: 'hint', text: 'Удалить программу и всех спортсменов?' }));
+      del.appendChild(h('button', { class: 'btn danger small', type: 'button', onclick: deleteComp }, ['Удалить']));
+      del.appendChild(h('button', { class: 'btn small', type: 'button', onclick: function () { confirmDel = false; renderPane(c); } }, ['Отмена']));
+    }
+    pane.appendChild(del);
+  }
+  function deleteComp() {
+    comps = comps.filter(function (c) { return c.id !== activeId; });
+    activeId = comps[0] ? comps[0].id : null; confirmDel = false; tab = 'athletes';
+    save(); render(); window.scrollTo(0, 0);
+  }
+
+  /* ---------- pane: export ---------- */
+  var fnameDraft = null;
+  function renderExport(c, pane) {
+    var starts = c.athletes.reduce(function (n, a) { return n + a.entries.length; }, 0);
+    var probs = allProblems(c), real = probs.filter(function (p) { return p.lvl !== 'note'; }), notes = probs.filter(function (p) { return p.lvl === 'note'; });
+    var noTime = c.athletes.reduce(function (n, a) { return n + a.entries.filter(function (e) { return e.cs == null; }).length; }, 0);
+    pane.appendChild(h('div', { class: 'card pad stack' }, [h('h2', { text: 'Сводка' }),
+      h('div', { class: 'numbers' }, [h('div', null, [h('b', { text: String(c.athletes.length) }), h('span', { text: plural(c.athletes.length, 'спортсмен', 'спортсмена', 'спортсменов') })]),
+        h('div', null, [h('b', { text: String(starts) }), h('span', { text: plural(starts, 'старт', 'старта', 'стартов') })]),
+        h('div', null, [h('b', { text: String(noTime) }), h('span', { text: 'без времени' })])])]));
+
+    var chk = h('div', { class: 'card pad' }, [h('h2', { text: 'Проверка заявки' })]);
+    if (!c.club.name) chk.appendChild(h('p', { class: 'msg err', text: 'Не указано название команды. Без него файл заявки не сохранится.' }));
+    if (!real.length) chk.appendChild(h('p', { class: 'ok-line', text: 'Замечаний нет.' }));
+    else {
+      chk.appendChild(h('ul', { class: 'plist' }, real.map(function (p) {
+        return h('li', null, [h('button', { type: 'button', onclick: function () { openSheet(p.a.id); } }, [h('span', { class: 'pt', text: p.a.last + ' ' + p.a.first }), h('span', { class: 'pd ' + p.lvl, text: p.t })])]);
+      })));
+    }
+    if (notes.length && !real.length) chk.appendChild(h('p', { class: 'hint', style: 'margin-top:8px', text: 'Старты без заявочного времени уйдут в файл как NT (время не указано).' }));
+    pane.appendChild(chk);
+
+    if (fnameDraft == null) fnameDraft = defaultFileName(c);
+    var share = (function () { try { var f = new File([new Uint8Array(1)], 'a.lxf', { type: 'application/octet-stream' }); return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } })();
+    var fn = h('input', { class: 'in', id: 'fname', type: 'text', value: fnameDraft, maxlength: '100', autocomplete: 'off', oninput: function () { fnameDraft = this.value; } });
+    var card = h('div', { class: 'card pad stack' }, [h('h2', { text: 'Файл заявки' }),
+      h('label', { class: 'f' }, [h('span', { class: 'lbl', text: 'Имя файла (расширение .lxf добавится само)' }), fn]),
+      h('button', { class: 'btn primary block', type: 'button', onclick: function () { exportLxf(c, false); } }, ['Сохранить .lxf'])]);
+    if (share) card.appendChild(h('button', { class: 'btn block', type: 'button', onclick: function () { exportLxf(c, true); } }, ['Отправить…']));
+    card.appendChild(h('p', { class: 'hint', text: 'В файле программа, команда и спортсмены. Его можно загрузить обратно, чтобы продолжить работу, например на другом телефоне.' }));
+    pane.appendChild(card);
+
+    pane.appendChild(h('div', { class: 'card pad stack' }, [h('h2', { text: 'Другие форматы' }),
+      h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
+      h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
+      h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
+  }
+  function cleanFileName() {
+    var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
+    return n + '.lxf';
+  }
+  function exportLxf(c, share) {
+    if (!c.club.name.trim()) {
+      tab = 'program'; render(); window.scrollTo(0, 0);
+      toast('Укажите название команды');
+      var i = $('clubName'); if (i) { i.setAttribute('aria-invalid', 'true'); i.focus(); }
+      return;
+    }
+    var bytes = lxfBytes(c), name = cleanFileName();
+    if (share) {
+      var f = new File([bytes], name, { type: 'application/octet-stream' });
+      navigator.share({ files: [f], title: name }).catch(function (e) { if (e && e.name !== 'AbortError') saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name); });
+    } else {
+      saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name);
+      toast('Файл «' + name + '» сохранён');
+    }
+  }
+  function tableRows(c) {
+    var m = evMap(c), rows = [];
+    sortedAthletes(c).forEach(function (a, i) {
+      var age = a.birth ? ageAt(a.birth, c) : '';
+      var base = [String(i + 1), a.last, a.first, a.gender === 'F' ? 'Ж' : 'М', birthShow(a.birth), age === null ? '' : String(age), c.club.name];
+      var es = entriesSorted(c, a);
+      if (!es.length) rows.push(base.concat(['', '', '', '']));
+      es.forEach(function (en) {
+        var e = m[en.eventId];
+        rows.push(base.concat([e ? String(e.number) : '', e ? String(e.distance) : '', e ? (STROKE[e.stroke] || e.sname) : '', fmtCs(en.cs)]));
+      });
+    });
+    return rows;
+  }
+  var HEAD = ['№', 'Фамилия', 'Имя', 'Пол', 'Дата рождения', 'Возраст', 'Команда', 'Старт №', 'Дистанция, м', 'Стиль', 'Заявочное время'];
+  function exportCsv(c) {
+    var q = function (v) { return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var text = '﻿' + [HEAD].concat(tableRows(c)).map(function (r) { return r.map(q).join(';'); }).join('\r\n');
+    saveBlob(new Blob([text], { type: 'text/csv;charset=utf-8' }), (cleanFileName().replace(/\.lxf$/, '')) + '.csv');
+    toast('Таблица сохранена');
+  }
+  function copyList(c) {
+    var text = [HEAD].concat(tableRows(c)).map(function (r) { return r.join('\t'); }).join('\n'), p;
+    try { p = navigator.clipboard.writeText(text); } catch (e) { p = Promise.reject(e); }
+    p.then(function () { toast('Список скопирован'); }, function () { toast('Копирование не сработало. Скачайте CSV.'); });
+  }
+  function printList(c) {
+    var m = evMap(c), pa = $('printArea'); pa.replaceChildren();
+    pa.appendChild(h('h1', { text: c.meet.name }));
+    pa.appendChild(h('p', { text: [c.meet.city, meetDates(c)].filter(Boolean).join(', ') }));
+    pa.appendChild(h('p', { text: 'Заявка команды: ' + (c.club.name || '—') + (c.club.contact ? ' (' + c.club.contact + ')' : '') }));
+    var tbl = h('table', null, [h('thead', null, [h('tr', null, ['№', 'Спортсмен', 'Пол', 'Дата рождения', 'Старты и заявочное время'].map(function (t) { return h('th', { text: t }); }))])]);
+    var tb = h('tbody');
+    sortedAthletes(c).forEach(function (a, i) {
+      var starts = h('td');
+      entriesSorted(c, a).forEach(function (en, k) {
+        var e = m[en.eventId];
+        starts.appendChild(h('div', null, ['№' + (e ? e.number : '?') + ' ' + (e ? evLabel(e) : 'нет в программе') + ' — ', h('b', { class: 'm', text: en.cs == null ? 'без времени' : fmtCs(en.cs) })]));
+      });
+      tb.appendChild(h('tr', null, [h('td', { class: 'm', text: String(i + 1) }), h('td', { text: a.last + ' ' + a.first }), h('td', { text: a.gender === 'F' ? 'Ж' : 'М' }), h('td', { class: 'm', text: birthShow(a.birth) }), starts]));
+    });
+    tbl.appendChild(tb); pa.appendChild(tbl);
+    var n = c.athletes.reduce(function (s, a) { return s + a.entries.length; }, 0);
+    pa.appendChild(h('p', { style: 'margin-top:8pt', text: 'Спортсменов: ' + c.athletes.length + ', стартов: ' + n }));
+    setTimeout(function () { window.print(); }, 50);
+  }
+
+  /* ---------- athlete sheet ---------- */
+  function openSheet(id) {
+    var c = active(), a = id ? c.athletes.find(function (x) { return x.id === id; }) : null;
+    var d = { id: a ? a.id : null, last: a ? a.last : '', first: a ? a.first : '', gender: a ? a.gender : '', birthRaw: a ? birthShow(a.birth) : '', entries: {}, showAll: false };
+    if (a) a.entries.forEach(function (en) { d.entries[en.eventId] = { raw: fmtCs(en.cs), x: en.x, inner: en.inner }; });
+    sheet = { draft: d };
+    hideToast();
+    $('shTitle').textContent = a ? 'Спортсмен' : 'Новый спортсмен';
+    $('shLast').value = d.last; $('shFirst').value = d.first; $('shBirth').value = d.birthRaw;
+    $('shDel').hidden = !a; $('shMore').hidden = !!a; $('shMsg').textContent = '';
+    ['shLast', 'shFirst', 'shBirth'].forEach(function (k) { $(k).removeAttribute('aria-invalid'); });
+    syncGender(); renderAge(); renderSheetEvents();
+    $('sheet').hidden = false; document.body.classList.add('lock');
+    $('sheet').querySelector('.sheet-body').scrollTop = 0;
+    if (!a) setTimeout(function () { $('shLast').focus(); }, 30);
+  }
+  function closeSheet() { $('sheet').hidden = true; document.body.classList.remove('lock'); sheet = null; }
+  function syncGender() {
+    Array.prototype.forEach.call($('shGender').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.dataset.g === sheet.draft.gender ? 'true' : 'false'); });
+  }
+  function renderAge() {
+    var c = active(), b = parseBirth(sheet.draft.birthRaw), el = $('shAge');
+    if (!b) { el.textContent = sheet.draft.birthRaw.length === 10 ? 'Такой даты нет' : ''; return; }
+    el.textContent = 'Возраст для программы: ' + ageAt(b, c);
+  }
+  function updateCount() {
+    var c = active(), n = Object.keys(sheet.draft.entries).length, L = c.limits.total, el = $('shCount');
+    el.textContent = 'Выбрано: ' + n + (L ? ' из ' + L : '');
+    el.className = 'cnt' + (L && n > L ? ' over' : '');
+  }
+  function renderSheetEvents() {
+    var c = active(), d = sheet.draft, box = $('shEvents'); box.replaceChildren();
+    updateCount();
+    if (!d.gender) { box.appendChild(h('p', { class: 'hint', text: 'Выберите пол, чтобы увидеть доступные старты.' })); return; }
+    var b = parseBirth(d.birthRaw), age = b ? ageAt(b, c) : null, hidden = 0, shownIds = {};
+    c.meet.sessions.forEach(function (s) {
+      var evs = c.events.filter(function (e) { return e.entry && e.sess === s.number && fitsGender(e, d.gender); });
+      evs = evs.filter(function (e) {
+        if (d.entries[e.id]) return true;
+        if (age != null && !d.showAll && !fitsAge(e, age)) { hidden++; return false; }
+        return true;
+      });
+      if (!evs.length) return;
+      box.appendChild(h('div', { class: 'sessh', text: sessLabel(s) }));
+      evs.forEach(function (e) { shownIds[e.id] = 1; box.appendChild(evRow(e, age)); });
+    });
+    var m = evMap(c);
+    Object.keys(d.entries).forEach(function (id) {
+      if (shownIds[id]) return;
+      var e = m[id];
+      if (e) { box.appendChild(evRow(e, age)); return; }
+      box.appendChild(h('div', { class: 'evrow on' }, [h('span', { class: 'evtxt' }, [h('b', { text: 'Старт id ' + id }), h('small', { text: 'Нет в программе. Снимите отметку или обновите программу.' })]),
+        h('button', { class: 'btn small', type: 'button', onclick: function () { delete d.entries[id]; renderSheetEvents(); } }, ['Убрать'])]));
+    });
+    if (hidden) box.appendChild(h('button', { class: 'linkbtn', type: 'button', onclick: function () { d.showAll = true; renderSheetEvents(); } }, ['Показать все старты (скрыто по возрасту: ' + hidden + ')']));
+    if (!box.children.length) box.appendChild(h('p', { class: 'hint', text: 'Для этого пола в программе нет стартов.' }));
+  }
+  function evRow(e, age) {
+    var d = sheet.draft, sel = d.entries[e.id], g = age != null ? groupFor(e, age) : null;
+    var sub = [dateRu(sessDate(e), { weekday: 'short', day: 'numeric', month: 'numeric' }), g ? 'группа ' + groupLabel(g) : (age != null && e.ages.length ? 'возраст не подходит' : '')].filter(Boolean).join(' · ');
+    var cb = h('input', { type: 'checkbox', id: 'ev' + e.id, checked: sel ? true : null });
+    var row = h('div', { class: 'evrow' + (sel ? ' on' : '') }, [
+      h('label', { class: 'evmain', for: 'ev' + e.id }, [cb, h('span', { class: 'evtxt' }, [h('b', { text: '№ ' + e.number + ' · ' + evLabel(e) }), h('small', { text: sub })])])
+    ]);
+    cb.addEventListener('change', function () {
+      if (cb.checked) d.entries[e.id] = { raw: '', x: {}, inner: '' }; else delete d.entries[e.id];
+      var nr = evRow(e, age); row.replaceWith(nr); updateCount();
+      var ti = nr.querySelector('.tin'); if (ti) ti.focus();
+    });
+    if (sel) {
+      var ti = h('input', { class: 'in tin', type: 'text', inputmode: 'numeric', maxlength: '12', autocomplete: 'off', placeholder: '1:05,32', value: sel.raw || '', 'aria-label': 'Заявочное время: ' + evLabel(e) });
+      bindTimeMask(ti, function (v) { sel.raw = v; });
+      row.appendChild(ti);
+    }
+    return row;
+  }
+  function sessDate(e) {
+    var c = active(), s = c.meet.sessions.find(function (x) { return x.number === e.sess; });
+    return s ? s.date : '';
+  }
+  function saveSheet(again) {
+    var c = active(), d = sheet.draft, msg = $('shMsg'), err = null, errEl = null;
+    var last = fixName($('shLast').value), first = fixName($('shFirst').value), birth = parseBirth($('shBirth').value);
+    ['shLast', 'shFirst', 'shBirth'].forEach(function (k) { $(k).removeAttribute('aria-invalid'); });
+    if (!last) { err = 'Введите фамилию'; errEl = 'shLast'; }
+    else if (!first) { err = 'Введите имя'; errEl = 'shFirst'; }
+    else if (!d.gender) { err = 'Выберите пол'; }
+    else if (!birth) { err = 'Введите дату рождения полностью, например 14.03.2012'; errEl = 'shBirth'; }
+    var entries = [];
+    if (!err) {
+      Object.keys(d.entries).forEach(function (id) {
+        var en = d.entries[id], p = parseInputTime(en.raw);
+        if (!p.ok) { if (!err) { err = 'Время вводите так: 1:05,32 или 58,40'; errEl = 'time:' + id; } return; }
+        entries.push({ eventId: id, cs: p.cs, x: en.x || {}, inner: en.inner || '' });
+      });
+    }
+    if (!err && c.athletes.some(function (a) { return a.id !== d.id && a.last.toLowerCase() === last.toLowerCase() && a.first.toLowerCase() === first.toLowerCase() && a.birth === birth; })) {
+      err = 'Такой спортсмен уже есть в списке'; errEl = 'shLast';
+    }
+    if (err) {
+      msg.textContent = err;
+      if (errEl && errEl.indexOf('time:') === 0) {
+        var ti = $('shEvents').querySelector('#ev' + errEl.slice(5)); var row = ti && ti.closest('.evrow'); var inp = row && row.querySelector('.tin');
+        if (inp) { inp.setAttribute('aria-invalid', 'true'); inp.focus(); }
+      } else if (errEl) { $(errEl).setAttribute('aria-invalid', 'true'); $(errEl).focus(); }
+      return;
+    }
+    var a = d.id ? c.athletes.find(function (x) { return x.id === d.id; }) : null;
+    if (a) { a.last = last; a.first = first; a.gender = d.gender; a.birth = birth; a.entries = entries; }
+    else { a = { id: uid(), last: last, first: first, gender: d.gender, birth: birth, x: {}, entries: entries }; c.athletes.push(a); }
+    freshId = a.id;
+    var nm = last + ' ' + first;
+    closeSheet(); save(); render();
+    toast('Сохранено: ' + nm);
+    if (again) setTimeout(function () { openSheet(null); }, 60);
+  }
+
+  /* ---------- events ---------- */
+  function bind() {
+    $('emptyPick').addEventListener('click', function () { pickFile('new'); });
+    $('fileIn').addEventListener('change', onFile);
+    $('nav').addEventListener('click', function (e) { var b = e.target.closest('button[data-t]'); if (b) setTab(b.dataset.t); });
+    $('shClose').addEventListener('click', closeSheet);
+    $('shSave').addEventListener('click', function () { saveSheet(false); });
+    $('shMore').addEventListener('click', function () { saveSheet(true); });
+    $('shDel').addEventListener('click', function () { var id = sheet && sheet.draft.id; closeSheet(); if (id) removeAthlete(id); });
+    $('shGender').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-g]'); if (!b) return;
+      sheet.draft.gender = b.dataset.g; syncGender(); renderSheetEvents(); $('shMsg').textContent = '';
+    });
+    $('shBirth').addEventListener('input', function () {
+      this.value = fmtBirthInput(this.value); this.removeAttribute('aria-invalid');
+      sheet.draft.birthRaw = this.value; renderAge();
+      if (this.value.length === 10 || this.value.length === 0) renderSheetEvents();
+    });
+    $('shLast').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shFirst').focus(); } });
+    $('shFirst').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shBirth').focus(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) closeSheet(); });
+  }
+
+  load(); bind(); render();
+})();
+</script>
+</body>
+</html>
