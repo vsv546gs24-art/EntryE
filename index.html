@@ -406,7 +406,13 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
 </div>
 
 <input type="file" id="fileIn" hidden>
-<div id="printArea"></div>
+<div id="printArea">
+  <div id="printBar">
+    <div class="pvrow"><button type="button" id="pvPrint">Печать</button><button type="button" class="sec" id="pvClose">Закрыть</button></div>
+    <p>Если «Печать» не открывается: нажмите «Поделиться» в Safari, выберите «Параметры» → «PDF» (или «Напечатать») и сохраните файл.</p>
+  </div>
+  <div id="printBody"></div>
+</div>
 
 <script>
 (function () {
@@ -1200,7 +1206,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     p.then(function () { toast('Список скопирован'); }, function () { toast('Копирование не сработало. Скачайте CSV.'); });
   }
   function printList(c) {
-    var m = evMap(c), pa = $('printArea'); pa.replaceChildren();
+    var m = evMap(c), pa = $('printBody'); pa.replaceChildren();
     pa.appendChild(h('h1', { text: c.meet.name }));
     pa.appendChild(h('p', { text: [c.meet.city, meetDates(c)].filter(Boolean).join(', ') }));
     pa.appendChild(h('p', { text: 'Заявка команды: ' + (c.club.name || '—') + (c.club.contact ? ' (' + c.club.contact + ')' : '') }));
@@ -1217,8 +1223,14 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     tbl.appendChild(tb); pa.appendChild(tbl);
     var n = c.athletes.reduce(function (s, a) { return s + a.entries.length; }, 0);
     pa.appendChild(h('p', { style: 'margin-top:8pt', text: 'Спортсменов: ' + c.athletes.length + ', стартов: ' + n }));
-    setTimeout(function () { window.print(); }, 50);
+    document.body.classList.add('pv');
+    window.scrollTo(0, 0);
   }
+  function closePreview() { document.body.classList.remove('pv'); }
+  $('pvClose').addEventListener('click', closePreview);
+  $('pvPrint').addEventListener('click', function () {
+    try { window.print(); } catch (e) { toast('Печать недоступна. Используйте «Поделиться» → «PDF».'); }
+  });
 
   /* ---------- athlete sheet ---------- */
   function openSheet(id) {
