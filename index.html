@@ -1158,7 +1158,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
-    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-13 · печать с предпросмотром' }));
+    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-13б · лист для печати' }));
   }
   function cleanFileName() {
     var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
@@ -1224,8 +1224,32 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     tbl.appendChild(tb); pa.appendChild(tbl);
     var n = c.athletes.reduce(function (s, a) { return s + a.entries.length; }, 0);
     pa.appendChild(h('p', { style: 'margin-top:8pt', text: 'Спортсменов: ' + c.athletes.length + ', стартов: ' + n }));
+    if (openReport(c.meet.name, pa.innerHTML)) return;
     document.body.classList.add('pv');
     window.scrollTo(0, 0);
+  }
+  function openReport(title, bodyHtml) {
+    try {
+      var css = 'body{margin:0;padding:0 14px 28px;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:#000;background:#fff}' +
+        '.bar{position:sticky;top:0;background:#fff;border-bottom:1px solid #c9c9d6;margin:0 -14px 12px;padding:10px 14px}' +
+        '.bar button{font:inherit;font-weight:600;font-size:15px;padding:11px 16px;border-radius:8px;border:1px solid #4338ca;background:#4338ca;color:#fff;margin-right:8px}' +
+        '.bar p{margin:8px 0 0;font-size:12.5px;color:#444}' +
+        'h1{font-size:18px;margin:0 0 4px}p{margin:0 0 3px}table{width:100%;border-collapse:collapse;margin-top:10px}' +
+        'th,td{border:1px solid #888;padding:4px 5px;text-align:left;vertical-align:top}th{background:#e8e8e8}td.m{white-space:nowrap}tr{break-inside:avoid}' +
+        '@page{margin:12mm}@media print{.bar{display:none}body{padding:0;font-size:10.5pt}}';
+      var doc = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>Заявка</title><style>' + css + '</style></head><body>' +
+        '<div class="bar"><button type="button" onclick="window.print()">Печать</button><button type="button" onclick="history.length>1?history.back():window.close()" style="background:#fff;color:#4338ca">Назад</button>' +
+        '<p>Чтобы сохранить PDF: нажмите «Поделиться» (квадрат со стрелкой) внизу Safari, затем «Параметры» → «PDF». Или кнопка «Печать».</p></div>' +
+        bodyHtml + '</body></html>';
+      var url = URL.createObjectURL(new Blob([doc], { type: 'text/html;charset=utf-8' }));
+      var w = window.open(url, '_blank');
+      if (!w) location.href = url;
+      return true;
+    } catch (e) {
+      toast('Не удалось открыть лист: ' + (e && e.message ? e.message : e));
+      return false;
+    }
   }
   function closePreview() { document.body.classList.remove('pv'); }
   $('pvClose').addEventListener('click', closePreview);
