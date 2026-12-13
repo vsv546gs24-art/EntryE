@@ -1158,6 +1158,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
+    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-13 · печать с предпросмотром' }));
   }
   function cleanFileName() {
     var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
