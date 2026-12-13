@@ -247,6 +247,18 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
 .sh-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .cnt { font-size: 0.88rem; font-weight: 600; }
 .cnt.over { color: var(--warn); }
+.ta { height: auto; padding: 10px 12px; line-height: 1.4; resize: vertical; font-family: var(--font-ui); min-height: 150px; }
+.brow { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.brow.off { opacity: 0.55; }
+.brow .b1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brow label.bn { display: flex; gap: 10px; align-items: center; font-weight: 600; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.brow label.bn input { width: 22px; height: 22px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
+.gmini { display: flex; gap: 4px; flex: 0 0 auto; }
+.gmini button { height: 36px; min-width: 42px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 6px; font-weight: 500; }
+.gmini button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.brow .bd2 { color: var(--muted); font-size: 0.88rem; }
+.brow .iss { color: var(--warn); font-size: 0.86rem; }
+.brow .nt { color: var(--muted); font-size: 0.86rem; }
 .sessh { margin-top: 12px; padding: 6px 0; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); position: sticky; top: -1px; background: var(--bg); z-index: 1; }
 .evrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 6px 10px; margin-bottom: 6px; min-height: 56px; }
 .evrow.on { border-color: var(--accent); background: var(--accent-soft); }
@@ -339,8 +351,8 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
           <button type="button" data-g="M" aria-pressed="false">Мужской</button>
         </div>
       </div>
-      <label class="f"><span class="lbl">Дата рождения</span>
-        <input class="in" id="shBirth" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="14.03.2012">
+      <label class="f"><span class="lbl">Дата рождения (можно только год)</span>
+        <input class="in" id="shBirth" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="14.03.2012 или 2012">
         <span class="hint" id="shAge"></span>
       </label>
       <div class="f">
@@ -354,6 +366,34 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     <div class="sheet-in">
       <button class="btn" id="shMore" type="button">Сохранить и добавить ещё</button>
       <button class="btn ghost-danger" id="shDel" type="button">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="bulk" hidden role="dialog" aria-modal="true" aria-labelledby="bkTitle">
+  <div class="sheet-head">
+    <button class="btn small" id="bkClose" type="button">Отмена</button>
+    <h2 id="bkTitle">Список спортсменов</h2>
+    <span style="width:78px"></span>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-in">
+      <div id="bkStep1" class="sheet-in" style="gap:12px">
+        <p class="hint">Вставьте список: на каждой строке фамилия и имя, затем, если есть, дата рождения (или год), дистанция со стилем и заявочное время. Достаточно одних фамилии и имени. Можно скопировать таблицу из Excel.</p>
+        <textarea class="in ta" id="bkText" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Боков Михаил 50 вс 42,00&#10;Сапожникова Елизавета 03.12.2015 50 нс 1:05,00&#10;Шашков Богдан"></textarea>
+        <p class="hint">Стили: вс (вольный), нс (на спине), бр (брасс), бф (баттерфляй), кпл (комплекс).</p>
+        <button class="btn primary block" id="bkParse" type="button">Разобрать</button>
+      </div>
+      <div id="bkStep2" class="sheet-in" hidden>
+        <p class="hint" id="bkSum"></p>
+        <div id="bkRows"></div>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <div class="sheet-in">
+      <button class="btn primary" id="bkAdd" type="button" hidden>Добавить</button>
+      <button class="btn" id="bkBack" type="button" hidden>Изменить текст</button>
     </div>
   </div>
 </div>
@@ -429,10 +469,20 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   function birthShow(b) { return b && /^\d{4}-\d{2}-\d{2}$/.test(b) ? b.slice(8, 10) + '.' + b.slice(5, 7) + '.' + b.slice(0, 4) : ''; }
   function fmtBirthInput(v) {
     var d = v.replace(/\D/g, '').slice(0, 8);
-    if (d.length <= 2) return d;
-    if (d.length <= 4) return d.slice(0, 2) + '.' + d.slice(2);
+    if (d.length <= 4) return d;
     return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4);
   }
+  function parseBirthFlex(raw) {
+    raw = String(raw || '').trim();
+    if (!raw) return { birth: '', byear: null };
+    if (/^\d{4}$/.test(raw)) { var y = +raw; return y >= 1900 && y <= new Date().getFullYear() ? { birth: '', byear: y } : null; }
+    var b = parseBirth(raw);
+    return b ? { birth: b, byear: +b.slice(0, 4) } : null;
+  }
+  function athYear(a) { return a.birth ? +a.birth.slice(0, 4) : (a.byear || null); }
+  function birthDisp(a) { return a.birth ? birthShow(a.birth) : (a.byear ? String(a.byear) : ''); }
+  function exportable(a) { return !!(a.gender && a.birth); }
+  function plausible(dist, cs) { return !dist || (cs >= dist * 35 && cs <= dist * 1000); }
   function fmtCs(cs) {
     if (cs == null) return '';
     var hh = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, c = cs % 100;
@@ -494,6 +544,12 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       onChange(inp.value);
     });
   }
+  function athAge(a, c) {
+    if (a.birth) return ageAt(a.birth, c);
+    if (!a.byear) return null;
+    var ad = c.meet.agedate, ref = ad && ad.value ? ad.value : (c.meet.sessions[0] && c.meet.sessions[0].date) || '';
+    return ref ? +ref.slice(0, 4) - a.byear : null;
+  }
   function ageAt(birth, c) {
     var ad = c.meet.agedate, ref = ad && ad.value ? ad.value : (c.meet.sessions[0] && c.meet.sessions[0].date) || '';
     if (!ref || !birth) return null;
@@ -554,8 +610,9 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
 
   /* ---------- checks ---------- */
   function problemsFor(c, a) {
-    var P = [], m = evMap(c), age = a.birth ? ageAt(a.birth, c) : null, perSess = {}, noTime = 0;
-    if (!a.birth) P.push({ lvl: 'err', t: 'Не указана дата рождения' });
+    var P = [], m = evMap(c), age = athAge(a, c), perSess = {}, noTime = 0;
+    if (!a.gender) P.push({ lvl: 'err', t: 'Не указан пол: в файл заявки не попадёт' });
+    if (!a.birth) P.push({ lvl: 'err', t: (a.byear ? 'Указан только год рождения' : 'Не указана дата рождения') + ': в файл заявки не попадёт' });
     if (!a.entries.length) P.push({ lvl: 'warn', t: 'Нет стартов' });
     a.entries.forEach(function (en) {
       var e = m[en.eventId];
@@ -564,6 +621,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       else if (age != null && !fitsAge(e, age)) P.push({ lvl: 'warn', t: 'Старт № ' + e.number + ': возраст ' + age + ' не входит в группы ' + groupsLabel(e) });
       perSess[e.sess] = (perSess[e.sess] || 0) + 1;
       if (en.cs == null) noTime++;
+      else if (!plausible(e.distance, en.cs)) P.push({ lvl: 'warn', t: 'Старт № ' + e.number + ': время ' + fmtCs(en.cs) + ' выглядит нереальным' });
     });
     var L = c.limits || {};
     if (L.total && a.entries.length > L.total) P.push({ lvl: 'warn', t: 'Стартов ' + a.entries.length + ' при лимите ' + L.total });
@@ -743,6 +801,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
               gender: at.getAttribute('gender') === 'F' ? 'F' : 'M', birth: /^\d{4}-\d{2}-\d{2}/.test(at.getAttribute('birthdate') || '') ? at.getAttribute('birthdate').slice(0, 10) : '',
               x: attrsExcept(at, ['lastname', 'firstname', 'gender', 'athleteid', 'birthdate']), entries: []
             };
+            a.byear = a.birth ? +a.birth.slice(0, 4) : null;
             kids(at, 'ENTRIES').forEach(function (es) {
               kids(es, 'ENTRY').forEach(function (en) {
                 var inner = Array.prototype.map.call(en.children, function (k) { return new XMLSerializer().serializeToString(k); }).join('');
@@ -774,7 +833,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     var L = ['   <CLUBS>', '    <CLUB name="' + xa(c.club.name) + '"' + xattrs(c.club.attrs) + '>'];
     if (c.club.contact) L.push('     <CONTACT name="' + xa(c.club.contact) + '" />');
     L.push('     <ATHLETES>');
-    sortedAthletes(c).forEach(function (a, i) {
+    sortedAthletes(c).filter(exportable).forEach(function (a, i) {
       var open = '      <ATHLETE lastname="' + xa(a.last) + '" firstname="' + xa(a.first) + '" gender="' + a.gender + '" athleteid="' + (i + 1) + '" birthdate="' + xa(a.birth) + '"' + xattrs(a.x);
       var es = entriesSorted(c, a);
       if (!es.length) { L.push(open + ' />'); return; }
@@ -902,6 +961,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   function renderAthletes(c, pane) {
     pane.appendChild(h('div', { class: 'toolbar' }, [
       h('button', { class: 'btn primary', type: 'button', onclick: function () { openSheet(null); } }, ['+ Спортсмен']),
+      h('button', { class: 'btn', type: 'button', onclick: openBulk }, ['Вставить список']),
       h('input', { class: 'in', id: 'q', type: 'search', placeholder: 'Поиск по фамилии', 'aria-label': 'Поиск по фамилии', autocomplete: 'off', value: query, oninput: function () { query = this.value; renderList(c); } })
     ]));
     if (!c.club.name) {
@@ -923,7 +983,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     box.appendChild(h('div', { class: 'ahead' }, [h('span', { text: '№' }), h('span', { text: 'Спортсмен' }), h('span', { text: 'Рождение' }), h('span', { text: 'Старты' }), h('span', { class: 'sr-only', text: 'Действия' })]));
     list.forEach(function (a, i) {
       var P = problemsFor(c, a), bad = badCount(P), hasErr = P.some(function (p) { return p.lvl === 'err'; });
-      var age = a.birth ? ageAt(a.birth, c) : null;
+      var age = athAge(a, c);
       var nm = h('div', { class: 'nm' }, [a.last + ' ', h('span', { text: a.first })]);
       if (bad) nm.appendChild(h('span', { class: 'flag' + (hasErr ? ' err' : ''), title: P.filter(function (p) { return p.lvl !== 'note'; }).map(function (p) { return p.t; }).join('\n'), text: 'Проверить' }));
       var chips;
@@ -940,7 +1000,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       var row = h('div', { class: 'arow' + (a.id === freshId ? ' fresh' : ''), role: 'button', tabindex: '0', 'aria-label': 'Изменить: ' + a.last + ' ' + a.first,
         onclick: function () { openSheet(a.id); }, onkeydown: function (e) { if (e.key === 'Enter' && e.target === row) openSheet(a.id); } }, [
         h('span', { class: 'n', text: String(i + 1) }), nm,
-        h('span', { class: 'bd', text: (a.gender === 'F' ? 'Ж ' : 'М ') + birthShow(a.birth) + (age != null ? ' (' + age + ')' : '') }),
+        h('span', { class: 'bd', text: (a.gender === 'F' ? 'Ж ' : a.gender === 'M' ? 'М ' : '? ') + (birthDisp(a) || '—') + (age != null ? ' (' + age + ')' : '') }),
         chips,
         h('span', { class: 'act' }, [(function () {
           var b = h('button', { class: 'icon-btn', type: 'button', title: 'Удалить', 'aria-label': 'Удалить: ' + a.last + ' ' + a.first, onclick: function (e) { e.stopPropagation(); removeAthlete(a.id); } });
@@ -987,7 +1047,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
         var blk = h('div', { class: 'evblock' }, [h('h3', null, [h('span', { text: '№ ' + e.number + ' · ' + evLabel(e) }), h('small', { text: genderRu(e.gender) })])]);
         if (rows.length) {
           blk.appendChild(h('ol', null, rows.map(function (r, i) {
-            return h('li', null, [h('span', { class: 'r', text: String(i + 1) }), h('span', null, [r.a.last + ' ' + r.a.first + ' ', h('span', { class: 'y', text: r.a.birth ? r.a.birth.slice(0, 4) : '' })]),
+            return h('li', null, [h('span', { class: 'r', text: String(i + 1) }), h('span', null, [r.a.last + ' ' + r.a.first + ' ', h('span', { class: 'y', text: athYear(r.a) || '' })]),
               h('span', { class: 't' + (r.en.cs == null ? ' none' : ''), text: r.en.cs == null ? '—' : fmtCs(r.en.cs) })]);
           })));
         } else blk.appendChild(h('div', { class: 'empt', text: 'Заявок нет' }));
@@ -1067,6 +1127,8 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
 
     var chk = h('div', { class: 'card pad' }, [h('h2', { text: 'Проверка заявки' })]);
     if (!c.club.name) chk.appendChild(h('p', { class: 'msg err', text: 'Не указано название команды. Без него файл заявки не сохранится.' }));
+    var skippedN = c.athletes.filter(function (a) { return !exportable(a); }).length;
+    if (skippedN) chk.appendChild(h('p', { class: 'msg err', text: 'В файл .lxf не попадут: ' + skippedN + ' (нет пола или полной даты рождения). В CSV и печать они войдут.' }));
     if (!real.length) chk.appendChild(h('p', { class: 'ok-line', text: 'Замечаний нет.' }));
     else {
       chk.appendChild(h('ul', { class: 'plist' }, real.map(function (p) {
@@ -1102,20 +1164,20 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       var i = $('clubName'); if (i) { i.setAttribute('aria-invalid', 'true'); i.focus(); }
       return;
     }
-    var bytes = lxfBytes(c), name = cleanFileName();
+    var bytes = lxfBytes(c), name = cleanFileName(), skipped = c.athletes.filter(function (a) { return !exportable(a); }).length;
     if (share) {
       var f = new File([bytes], name, { type: 'application/octet-stream' });
       navigator.share({ files: [f], title: name }).catch(function (e) { if (e && e.name !== 'AbortError') saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name); });
     } else {
       saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name);
-      toast('Файл «' + name + '» сохранён');
+      toast('Файл «' + name + '» сохранён' + (skipped ? '. В файл не вошли спортсмены без пола или полной даты рождения: ' + skipped : ''));
     }
   }
   function tableRows(c) {
     var m = evMap(c), rows = [];
     sortedAthletes(c).forEach(function (a, i) {
-      var age = a.birth ? ageAt(a.birth, c) : '';
-      var base = [String(i + 1), a.last, a.first, a.gender === 'F' ? 'Ж' : 'М', birthShow(a.birth), age === null ? '' : String(age), c.club.name];
+      var age = athAge(a, c);
+      var base = [String(i + 1), a.last, a.first, a.gender === 'F' ? 'Ж' : a.gender === 'M' ? 'М' : '', birthDisp(a), age === null ? '' : String(age), c.club.name];
       var es = entriesSorted(c, a);
       if (!es.length) rows.push(base.concat(['', '', '', '']));
       es.forEach(function (en) {
@@ -1150,7 +1212,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
         var e = m[en.eventId];
         starts.appendChild(h('div', null, ['№' + (e ? e.number : '?') + ' ' + (e ? evLabel(e) : 'нет в программе') + ' — ', h('b', { class: 'm', text: en.cs == null ? 'без времени' : fmtCs(en.cs) })]));
       });
-      tb.appendChild(h('tr', null, [h('td', { class: 'm', text: String(i + 1) }), h('td', { text: a.last + ' ' + a.first }), h('td', { text: a.gender === 'F' ? 'Ж' : 'М' }), h('td', { class: 'm', text: birthShow(a.birth) }), starts]));
+      tb.appendChild(h('tr', null, [h('td', { class: 'm', text: String(i + 1) }), h('td', { text: a.last + ' ' + a.first }), h('td', { text: a.gender === 'F' ? 'Ж' : a.gender === 'M' ? 'М' : '' }), h('td', { class: 'm', text: birthDisp(a) }), starts]));
     });
     tbl.appendChild(tb); pa.appendChild(tbl);
     var n = c.athletes.reduce(function (s, a) { return s + a.entries.length; }, 0);
@@ -1161,7 +1223,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   /* ---------- athlete sheet ---------- */
   function openSheet(id) {
     var c = active(), a = id ? c.athletes.find(function (x) { return x.id === id; }) : null;
-    var d = { id: a ? a.id : null, last: a ? a.last : '', first: a ? a.first : '', gender: a ? a.gender : '', birthRaw: a ? birthShow(a.birth) : '', entries: {}, showAll: false };
+    var d = { id: a ? a.id : null, last: a ? a.last : '', first: a ? a.first : '', gender: a ? a.gender : '', birthRaw: a ? birthDisp(a) : '', entries: {}, showAll: false };
     if (a) a.entries.forEach(function (en) { d.entries[en.eventId] = { raw: fmtCs(en.cs), x: en.x, inner: en.inner }; });
     sheet = { draft: d };
     hideToast();
@@ -1178,10 +1240,15 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   function syncGender() {
     Array.prototype.forEach.call($('shGender').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.dataset.g === sheet.draft.gender ? 'true' : 'false'); });
   }
+  function draftAge() {
+    var p = parseBirthFlex(sheet.draft.birthRaw);
+    return p && (p.birth || p.byear) ? athAge(p, active()) : null;
+  }
   function renderAge() {
-    var c = active(), b = parseBirth(sheet.draft.birthRaw), el = $('shAge');
-    if (!b) { el.textContent = sheet.draft.birthRaw.length === 10 ? 'Такой даты нет' : ''; return; }
-    el.textContent = 'Возраст для программы: ' + ageAt(b, c);
+    var raw = sheet.draft.birthRaw, p = parseBirthFlex(raw), el = $('shAge');
+    if (!raw) { el.textContent = 'Можно оставить пустым. Для файла заявки нужны пол и полная дата.'; return; }
+    if (!p) { el.textContent = raw.length === 10 ? 'Такой даты нет' : ''; return; }
+    el.textContent = p.birth ? 'Возраст для программы: ' + draftAge() : 'Только год: возраст ' + draftAge() + '. Для файла заявки нужна полная дата.';
   }
   function updateCount() {
     var c = active(), n = Object.keys(sheet.draft.entries).length, L = c.limits.total, el = $('shCount');
@@ -1191,8 +1258,8 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   function renderSheetEvents() {
     var c = active(), d = sheet.draft, box = $('shEvents'); box.replaceChildren();
     updateCount();
-    if (!d.gender) { box.appendChild(h('p', { class: 'hint', text: 'Выберите пол, чтобы увидеть доступные старты.' })); return; }
-    var b = parseBirth(d.birthRaw), age = b ? ageAt(b, c) : null, hidden = 0, shownIds = {};
+    if (!d.gender) { box.appendChild(h('p', { class: 'hint', text: 'Выберите пол, чтобы увидеть доступные старты. Их можно выбрать и позже.' })); return; }
+    var age = draftAge(), hidden = 0, shownIds = {};
     c.meet.sessions.forEach(function (s) {
       var evs = c.events.filter(function (e) { return e.entry && e.sess === s.number && fitsGender(e, d.gender); });
       evs = evs.filter(function (e) {
@@ -1240,12 +1307,11 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   }
   function saveSheet(again) {
     var c = active(), d = sheet.draft, msg = $('shMsg'), err = null, errEl = null;
-    var last = fixName($('shLast').value), first = fixName($('shFirst').value), birth = parseBirth($('shBirth').value);
+    var last = fixName($('shLast').value), first = fixName($('shFirst').value), bp = parseBirthFlex($('shBirth').value);
     ['shLast', 'shFirst', 'shBirth'].forEach(function (k) { $(k).removeAttribute('aria-invalid'); });
     if (!last) { err = 'Введите фамилию'; errEl = 'shLast'; }
     else if (!first) { err = 'Введите имя'; errEl = 'shFirst'; }
-    else if (!d.gender) { err = 'Выберите пол'; }
-    else if (!birth) { err = 'Введите дату рождения полностью, например 14.03.2012'; errEl = 'shBirth'; }
+    else if (!bp) { err = 'Дата рождения: 14.03.2012 или только год, например 2012'; errEl = 'shBirth'; }
     var entries = [];
     if (!err) {
       Object.keys(d.entries).forEach(function (id) {
@@ -1254,7 +1320,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
         entries.push({ eventId: id, cs: p.cs, x: en.x || {}, inner: en.inner || '' });
       });
     }
-    if (!err && c.athletes.some(function (a) { return a.id !== d.id && a.last.toLowerCase() === last.toLowerCase() && a.first.toLowerCase() === first.toLowerCase() && a.birth === birth; })) {
+    if (!err && c.athletes.some(function (a) { return a.id !== d.id && a.last.toLowerCase() === last.toLowerCase() && a.first.toLowerCase() === first.toLowerCase() && (a.birth || a.byear || '') === (bp.birth || bp.byear || ''); })) {
       err = 'Такой спортсмен уже есть в списке'; errEl = 'shLast';
     }
     if (err) {
@@ -1266,8 +1332,8 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       return;
     }
     var a = d.id ? c.athletes.find(function (x) { return x.id === d.id; }) : null;
-    if (a) { a.last = last; a.first = first; a.gender = d.gender; a.birth = birth; a.entries = entries; }
-    else { a = { id: uid(), last: last, first: first, gender: d.gender, birth: birth, x: {}, entries: entries }; c.athletes.push(a); }
+    if (a) { a.last = last; a.first = first; a.gender = d.gender; a.birth = bp.birth; a.byear = bp.byear; a.entries = entries; }
+    else { a = { id: uid(), last: last, first: first, gender: d.gender, birth: bp.birth, byear: bp.byear, x: {}, entries: entries }; c.athletes.push(a); }
     freshId = a.id;
     var nm = last + ' ' + first;
     closeSheet(); save(); render();
@@ -1275,27 +1341,189 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     if (again) setTimeout(function () { openSheet(null); }, 60);
   }
 
+
+  /* ---------- bulk paste ---------- */
+  var bulk = null;
+  var SM = { 'вс': 'FREE', 'вольный': 'FREE', 'вольныйстиль': 'FREE', 'нс': 'BACK', 'спина': 'BACK', 'наспине': 'BACK', 'бр': 'BREAST', 'брасс': 'BREAST',
+    'бф': 'FLY', 'бт': 'FLY', 'батт': 'FLY', 'баттерфляй': 'FLY', 'бабочка': 'FLY', 'кпл': 'MEDLEY', 'кп': 'MEDLEY', 'комплекс': 'MEDLEY' };
+  function strokeOf(t) { return SM[String(t).toLowerCase().replace(/[.\/\-\s]+/g, '')] || null; }
+  var MALE_A = ['илья', 'никита', 'савва', 'кузьма', 'лука', 'фома', 'данила', 'гаврила', 'миша', 'коля', 'петя', 'дима', 'ваня', 'гриша', 'вася', 'лёва', 'сава'];
+  var UNISEX = ['саша', 'женя', 'валя', 'шура', 'слава'];
+  function guessGender(first) {
+    var n = String(first || '').toLowerCase().trim().split(/[\s-]/)[0];
+    if (!n || UNISEX.indexOf(n) >= 0) return '';
+    if (n === 'любовь') return 'F';
+    if (MALE_A.indexOf(n) >= 0) return 'M';
+    return /[ая]$/.test(n) ? 'F' : 'M';
+  }
+  function parseBulk(text) {
+    var rows = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line || /фамили/i.test(line) && /имя/i.test(line)) return;
+      var tok = line.split(/[\t;]|\s+/).filter(Boolean);
+      if (tok.length > 1 && /^\d{1,3}$/.test(tok[0]) && /^[\p{L}]/u.test(tok[1])) tok.shift();
+      var r = { last: '', first: '', birth: '', byear: null, starts: [], issues: [], gender: '', guessed: false, include: true, ex: null };
+      var nameRe = /^[\p{L}][\p{L}'\-]*$/u;
+      if (!tok[0] || !nameRe.test(tok[0])) return;
+      r.last = fixName(tok[0]);
+      if (!tok[1] || !nameRe.test(tok[1]) || strokeOf(tok[1])) { r.issues.push('Не найдено имя'); r.include = false; rows.push(r); return; }
+      r.first = fixName(tok[1]);
+      var cur = null;
+      for (var i = 2; i < tok.length; i++) {
+        var t = tok[i], m;
+        if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(t)) {
+          var pp = t.split('.'), b = parseBirth(pad2(+pp[0]) + '.' + pad2(+pp[1]) + '.' + pp[2]);
+          if (b) { r.birth = b; r.byear = +b.slice(0, 4); } else r.issues.push('Дата «' + t + '» не распознана');
+        } else if (/^(19|20)\d{2}$/.test(t)) {
+          r.byear = +t;
+        } else if ((m = t.match(/^(\d{2,4})м?$/i)) && tok[i + 1] && strokeOf(tok[i + 1])) {
+          cur = { dist: +m[1], stroke: strokeOf(tok[i + 1]), cs: null }; r.starts.push(cur); i++;
+        } else if ((m = t.match(/^(\d{2,4})м?([\p{L}\/.\-]+)$/u)) && strokeOf(m[2])) {
+          cur = { dist: +m[1], stroke: strokeOf(m[2]), cs: null }; r.starts.push(cur);
+        } else if ((m = t.match(/^(\d{2,4})м?$/i))) {
+          cur = { dist: +m[1], stroke: null, cs: null }; r.starts.push(cur);
+        } else if (/^\d{1,2}(:\d{1,2}){1,2}([,.]\d{1,3})?$/.test(t) || /^\d{1,3}[,.]\d{1,3}$/.test(t)) {
+          var pt = parseInputTime(t);
+          if (!cur) r.issues.push('Время ' + t + ' без дистанции пропущено');
+          else if (!pt.ok) r.issues.push('Время ' + t + ' не распознано, оставлено пустым');
+          else if (pt.cs != null && !plausible(cur.dist, pt.cs)) r.issues.push('Время ' + t + ' выглядит нереальным для ' + cur.dist + ' м, оставлено пустым');
+          else if (cur.cs == null) cur.cs = pt.cs;
+        } else {
+          r.issues.push('Не понял «' + t + '», пропущено');
+        }
+      }
+      rows.push(r);
+    });
+    return rows;
+  }
+  function sameYear(a, r) { var ya = athYear(a), yr = r.byear; return !ya || !yr || ya === yr; }
+  function findExisting(c, r) {
+    return c.athletes.find(function (a) {
+      if (a.last.toLowerCase() !== r.last.toLowerCase() || a.first.toLowerCase() !== r.first.toLowerCase()) return false;
+      if (a.birth && r.birth && a.birth !== r.birth) return false;
+      return sameYear(a, r);
+    }) || null;
+  }
+  function effGender(r) { return r.ex && r.ex.gender ? r.ex.gender : r.gender; }
+  function resolveRow(c, r) {
+    var out = { entries: [], issues: r.issues.slice(), notes: [] }, g = effGender(r), seen = {};
+    r.starts.forEach(function (s) {
+      var label = s.dist + ' ' + (STROKE_S[s.stroke] || '');
+      if (!s.stroke) { out.issues.push('Не указан стиль у дистанции ' + s.dist); return; }
+      if (!g) { out.issues.push('Выберите пол, чтобы заявить ' + label); return; }
+      var ev = c.events.filter(function (e) { return e.entry && e.distance === s.dist && e.stroke === s.stroke && fitsGender(e, g); })[0];
+      if (!ev) { out.issues.push('В программе нет «' + label + '» (' + genderRu(g) + ')'); return; }
+      if (seen[ev.id]) return; seen[ev.id] = 1;
+      out.entries.push({ ev: ev, cs: s.cs });
+      if (r.ex) {
+        var old = r.ex.entries.find(function (e) { return e.eventId === ev.id; });
+        if (old && s.cs != null && old.cs !== s.cs) out.notes.push('№' + ev.number + ': время ' + (old.cs == null ? 'не было' : fmtCs(old.cs)) + ' → ' + fmtCs(s.cs));
+      }
+    });
+    if (r.ex) {
+      if (r.ex.gender && r.gender && r.ex.gender !== r.gender) out.issues.push('Пол в заявке другой, оставлен прежний');
+      if (r.ex.birth && r.birth && r.ex.birth !== r.birth) out.issues.push('Дата рождения в заявке другая, оставлена прежняя');
+    }
+    return out;
+  }
+  function openBulk() {
+    bulk = { rows: [] };
+    $('bkText').value = ''; $('bkStep1').hidden = false; $('bkStep2').hidden = true;
+    $('bkAdd').hidden = true; $('bkBack').hidden = true;
+    hideToast(); $('bulk').hidden = false; document.body.classList.add('lock');
+    $('bulk').querySelector('.sheet-body').scrollTop = 0;
+    setTimeout(function () { $('bkText').focus(); }, 30);
+  }
+  function closeBulk() { $('bulk').hidden = true; document.body.classList.remove('lock'); bulk = null; }
+  function bulkParse() {
+    var c = active(), rows = parseBulk($('bkText').value);
+    if (!rows.length) { toast('Не нашёл ни одной строки. Нужны хотя бы фамилия и имя.'); return; }
+    rows.forEach(function (r) {
+      r.ex = findExisting(c, r);
+      var g = guessGender(r.first); r.gender = g; r.guessed = !!g;
+      if (r.ex && !r.issues.length && !r.starts.length && !r.birth && !r.byear) r.include = false;
+    });
+    bulk.rows = rows;
+    $('bkStep1').hidden = true; $('bkStep2').hidden = false; $('bkBack').hidden = false;
+    renderBulk();
+    $('bulk').querySelector('.sheet-body').scrollTop = 0;
+  }
+  function renderBulk() {
+    var c = active(), box = $('bkRows'); box.replaceChildren();
+    var inc = 0, guessed = 0;
+    bulk.rows.forEach(function (r) {
+      var res = resolveRow(c, r);
+      if (r.include) inc++;
+      if (r.guessed && !(r.ex && r.ex.gender)) guessed++;
+      var det = [r.birth ? birthShow(r.birth) : (r.byear ? String(r.byear) : 'без даты рождения')];
+      res.entries.forEach(function (x) { det.push('№' + x.ev.number + ' ' + evShort(x.ev) + (x.cs != null ? ' ' + fmtCs(x.cs) : '')); });
+      var g = effGender(r);
+      var gm = h('div', { class: 'gmini', role: 'group', 'aria-label': 'Пол' }, ['F', 'M'].map(function (k) {
+        return h('button', { type: 'button', 'aria-pressed': g === k ? 'true' : 'false', disabled: r.ex && r.ex.gender ? true : null,
+          onclick: function () { r.gender = r.gender === k ? '' : k; r.guessed = false; renderBulk(); } }, [k === 'F' ? 'Ж' : 'М']);
+      }));
+      var cb = h('input', { type: 'checkbox', checked: r.include ? true : null, onchange: function () { r.include = this.checked; renderBulk(); } });
+      var row = h('div', { class: 'brow' + (r.include ? '' : ' off') }, [
+        h('div', { class: 'b1' }, [h('label', { class: 'bn' }, [cb, h('span', { text: r.last + ' ' + r.first })]), gm]),
+        h('div', { class: 'bd2', text: det.join(' · ') })
+      ]);
+      if (r.ex) row.appendChild(h('div', { class: 'nt', text: 'Уже есть в заявке: дополню данные' + (res.notes.length ? '. ' + res.notes.join('; ') : '') }));
+      if (r.guessed && !(r.ex && r.ex.gender)) row.appendChild(h('div', { class: 'nt', text: 'Пол определён по имени, проверьте.' }));
+      res.issues.forEach(function (t) { row.appendChild(h('div', { class: 'iss', text: t })); });
+      box.appendChild(row);
+    });
+    $('bkSum').textContent = 'Разобрано строк: ' + bulk.rows.length + '. Снимите галочку у тех, кого добавлять не нужно.' + (guessed ? ' Пол определён по имени, проверьте кнопками Ж и М.' : '');
+    var add = $('bkAdd'); add.hidden = false; add.disabled = !inc; add.textContent = 'Добавить: ' + inc;
+  }
+  function applyBulk() {
+    var c = active(), added = 0, merged = 0;
+    bulk.rows.forEach(function (r) {
+      if (!r.include) return;
+      var res = resolveRow(c, r), a = r.ex;
+      if (a) {
+        if (!a.gender && r.gender) a.gender = r.gender;
+        if (!a.birth && r.birth) { a.birth = r.birth; a.byear = r.byear; } else if (!a.birth && !a.byear && r.byear) a.byear = r.byear;
+        res.entries.forEach(function (x) {
+          var en = a.entries.find(function (e) { return e.eventId === x.ev.id; });
+          if (en) { if (x.cs != null) en.cs = x.cs; } else a.entries.push({ eventId: x.ev.id, cs: x.cs, x: {}, inner: '' });
+        });
+        merged++;
+      } else {
+        c.athletes.push({ id: uid(), last: r.last, first: r.first, gender: r.gender, birth: r.birth, byear: r.byear, x: {},
+          entries: res.entries.map(function (x) { return { eventId: x.ev.id, cs: x.cs, x: {}, inner: '' }; }) });
+        added++;
+      }
+    });
+    closeBulk(); save(); tab = 'athletes'; render();
+    toast('Добавлено: ' + added + (merged ? ', дополнено: ' + merged : ''));
+  }
+
   /* ---------- events ---------- */
   function bind() {
     $('emptyPick').addEventListener('click', function () { pickFile('new'); });
     $('fileIn').addEventListener('change', onFile);
     $('nav').addEventListener('click', function (e) { var b = e.target.closest('button[data-t]'); if (b) setTab(b.dataset.t); });
+    $('bkClose').addEventListener('click', closeBulk);
+    $('bkParse').addEventListener('click', bulkParse);
+    $('bkAdd').addEventListener('click', applyBulk);
+    $('bkBack').addEventListener('click', function () { $('bkStep1').hidden = false; $('bkStep2').hidden = true; $('bkAdd').hidden = true; $('bkBack').hidden = true; });
     $('shClose').addEventListener('click', closeSheet);
     $('shSave').addEventListener('click', function () { saveSheet(false); });
     $('shMore').addEventListener('click', function () { saveSheet(true); });
     $('shDel').addEventListener('click', function () { var id = sheet && sheet.draft.id; closeSheet(); if (id) removeAthlete(id); });
     $('shGender').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-g]'); if (!b) return;
-      sheet.draft.gender = b.dataset.g; syncGender(); renderSheetEvents(); $('shMsg').textContent = '';
+      sheet.draft.gender = sheet.draft.gender === b.dataset.g ? '' : b.dataset.g; syncGender(); renderSheetEvents(); $('shMsg').textContent = '';
     });
     $('shBirth').addEventListener('input', function () {
       this.value = fmtBirthInput(this.value); this.removeAttribute('aria-invalid');
       sheet.draft.birthRaw = this.value; renderAge();
-      if (this.value.length === 10 || this.value.length === 0) renderSheetEvents();
+      if (this.value.length === 10 || this.value.length === 4 || this.value.length === 0) renderSheetEvents();
     });
     $('shLast').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shFirst').focus(); } });
     $('shFirst').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shBirth').focus(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) closeSheet(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (bulk) closeBulk(); else if (sheet) closeSheet(); } });
   }
 
   load(); bind(); render();
