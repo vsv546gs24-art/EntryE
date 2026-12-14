@@ -1150,7 +1150,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
-    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-13в · печатная форма' }));
+    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-14 · проверка файла заявки' }));
   }
   function cleanFileName() {
     var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
@@ -1169,7 +1169,9 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       navigator.share({ files: [f], title: name }).catch(function (e) { if (e && e.name !== 'AbortError') saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name); });
     } else {
       saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name);
-      toast('Файл «' + name + '» сохранён' + (skipped ? '. В файл не вошли спортсмены без пола или полной даты рождения: ' + skipped : ''));
+      var warnA = c.athletes.filter(function (a) { return exportable(a) && problemsFor(c, a).some(function (p) { return p.lvl === 'err' || p.lvl === 'warn'; }); }).length;
+      toast('Файл «' + name + '» сохранён' + (skipped ? '. В файл не вошли спортсмены без пола или полной даты рождения: ' + skipped : '') +
+        (warnA ? '. Есть замечания по заявке (возраст, пол, лимит): ' + warnA + ' — программа организатора может не принять такие старты, см. «Проверка заявки»' : ''));
     }
   }
   function tableRows(c) {
