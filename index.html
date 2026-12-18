@@ -398,6 +398,52 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   </div>
 </div>
 
+<div class="sheet" id="roster" hidden role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+  <div class="sheet-head">
+    <button class="btn small" id="rsClose" type="button">Закрыть</button>
+    <h2 id="rsTitle">Мои спортсмены</h2>
+    <button class="btn small" id="rsNew" type="button">+ Новый</button>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-in">
+      <div id="rsListPane" class="sheet-in" style="gap:12px">
+        <p class="hint" id="rsHint"></p>
+        <input class="in" id="rsQ" type="search" placeholder="Поиск по фамилии" aria-label="Поиск по фамилии" autocomplete="off">
+        <div class="card" id="rsRows"></div>
+      </div>
+      <div id="rsEditPane" class="sheet-in" hidden>
+        <div class="grid2">
+          <label class="f"><span class="lbl">Фамилия</span>
+            <input class="in" id="rsLast" type="text" maxlength="60" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Иванов">
+          </label>
+          <label class="f"><span class="lbl">Имя</span>
+            <input class="in" id="rsFirst" type="text" maxlength="60" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Пётр">
+          </label>
+        </div>
+        <div class="f"><span class="lbl" id="rsgLbl">Пол</span>
+          <div class="gseg" id="rsGender" role="group" aria-labelledby="rsgLbl">
+            <button type="button" data-g="F" aria-pressed="false">Женский</button>
+            <button type="button" data-g="M" aria-pressed="false">Мужской</button>
+          </div>
+        </div>
+        <label class="f"><span class="lbl">Дата рождения (можно только год)</span>
+          <input class="in" id="rsBirth" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="14.03.2012 или 2012">
+        </label>
+        <p class="msg err" id="rsMsg" role="alert"></p>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <div class="sheet-in">
+      <button class="btn primary" id="rsAdd" type="button">Добавить в заявку</button>
+      <button class="btn" id="rsAll" type="button">Выбрать всех</button>
+      <button class="btn primary" id="rsSave" type="button" hidden>Сохранить</button>
+      <button class="btn" id="rsCancel" type="button" hidden>Отмена</button>
+      <button class="btn ghost-danger" id="rsDel" type="button" hidden>Удалить из списка</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden>
   <div class="toast-box" role="status" aria-live="polite">
     <span id="toastMsg"></span>
@@ -894,6 +940,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       club: r.club, limits: { total: 3, session: 0 }, athletes: r.athletes
     };
     comps.push(c); activeId = c.id; tab = 'athletes'; query = ''; confirmDel = false;
+    rosterUpsert(c.athletes);
     save(); render();
     var msg = 'Программа загружена: ' + r.events.filter(function (e) { return e.entry; }).length + ' стартов';
     if (r.athletes.length) msg += ', спортсменов: ' + r.athletes.length;
@@ -960,6 +1007,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     pane.appendChild(h('div', { class: 'toolbar' }, [
       h('button', { class: 'btn primary', type: 'button', onclick: function () { openSheet(null); } }, ['+ Спортсмен']),
       h('button', { class: 'btn', type: 'button', onclick: openBulk }, ['Вставить список']),
+      h('button', { class: 'btn', type: 'button', onclick: openRoster }, ['Из списка' + (roster.length ? ' (' + roster.length + ')' : '')]),
       h('input', { class: 'in', id: 'q', type: 'search', placeholder: 'Поиск по фамилии', 'aria-label': 'Поиск по фамилии', autocomplete: 'off', value: query, oninput: function () { query = this.value; renderList(c); } })
     ]));
     if (!c.club.name) {
@@ -1150,7 +1198,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
-    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-14 · проверка файла заявки' }));
+    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-15 · список «Мои спортсмены»' }));
   }
   function cleanFileName() {
     var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
@@ -1390,13 +1438,141 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     var a = d.id ? c.athletes.find(function (x) { return x.id === d.id; }) : null;
     if (a) { a.last = last; a.first = first; a.gender = d.gender; a.birth = bp.birth; a.byear = bp.byear; a.entries = entries; }
     else { a = { id: uid(), last: last, first: first, gender: d.gender, birth: bp.birth, byear: bp.byear, x: {}, entries: entries }; c.athletes.push(a); }
-    freshId = a.id;
+    freshId = a.id; rosterUpsert([a]);
     var nm = last + ' ' + first;
     closeSheet(); save(); render();
     toast('Сохранено: ' + nm);
     if (again) setTimeout(function () { openSheet(null); }, 60);
   }
 
+
+
+  /* ---------- roster (saved athletes) ---------- */
+  var LS_ROSTER = 'zayavki:swim:roster:v1', roster = [], rs = null;
+  function loadRoster() {
+    try { roster = JSON.parse(lsGet(LS_ROSTER) || '[]') || []; } catch (e) { roster = []; }
+    if (!Array.isArray(roster)) roster = [];
+  }
+  function saveRoster() { if (!lsSet(LS_ROSTER, JSON.stringify(roster))) toast('Не удалось сохранить список спортсменов: память браузера заполнена'); }
+  function nkey(a) { return (String(a.last) + '|' + String(a.first)).toLowerCase().replace(/ё/g, 'е'); }
+  function sameBirth(x, y) {
+    var bx = x.birth || '', by = y.birth || '';
+    if (bx && by) return bx === by;
+    var yx = x.byear || (bx ? +bx.slice(0, 4) : 0), yy = y.byear || (by ? +by.slice(0, 4) : 0);
+    return !yx || !yy || yx === yy;
+  }
+  function sameAth(x, y) { return nkey(x) === nkey(y) && sameBirth(x, y); }
+  function rosterUpsert(list) {
+    var ch = false;
+    list.forEach(function (a) {
+      if (!a.last || !a.first) return;
+      var r = roster.find(function (x) { return sameAth(x, a); });
+      if (!r) { roster.push({ id: uid(), last: a.last, first: a.first, gender: a.gender || '', birth: a.birth || '', byear: a.byear || (a.birth ? +a.birth.slice(0, 4) : null) }); ch = true; return; }
+      if (!r.gender && a.gender) { r.gender = a.gender; ch = true; }
+      if (!r.birth && a.birth) { r.birth = a.birth; r.byear = +a.birth.slice(0, 4); ch = true; }
+      else if (!r.birth && !r.byear && a.byear) { r.byear = a.byear; ch = true; }
+    });
+    if (ch) saveRoster();
+  }
+  function rosterSorted() {
+    var q = rs ? rs.q.trim().toLowerCase() : '';
+    return roster.slice().sort(function (a, b) { return a.last.localeCompare(b.last, 'ru') || a.first.localeCompare(b.first, 'ru'); })
+      .filter(function (r) { return !q || (r.last + ' ' + r.first).toLowerCase().indexOf(q) >= 0; });
+  }
+  function openRoster() {
+    rs = { sel: {}, q: '', edit: null };
+    $('rsQ').value = ''; hideToast(); showRsList();
+    $('roster').hidden = false; document.body.classList.add('lock');
+    $('roster').querySelector('.sheet-body').scrollTop = 0;
+  }
+  function closeRoster() { $('roster').hidden = true; document.body.classList.remove('lock'); rs = null; }
+  function showRsList() {
+    rs.edit = null;
+    $('rsListPane').hidden = false; $('rsEditPane').hidden = true;
+    var c = active();
+    $('rsAdd').hidden = !c; $('rsAll').hidden = !c; $('rsSave').hidden = true; $('rsCancel').hidden = true; $('rsDel').hidden = true;
+    $('rsNew').hidden = false; $('rsClose').hidden = false;
+    renderRoster();
+  }
+  function renderRoster() {
+    var c = active(), box = $('rsRows'); box.replaceChildren();
+    var list = rosterSorted(), n = 0, free = 0;
+    $('rsHint').textContent = roster.length
+      ? (c ? 'Отметьте спортсменов и нажмите «Добавить в заявку». Новые спортсмены попадают сюда автоматически.' : 'Спортсмены, сохранённые на этом телефоне.')
+      : 'Список пока пуст. Спортсмены попадают сюда автоматически, когда вы добавляете их в заявку. Можно добавить вручную кнопкой «+ Новый».';
+    if (!list.length) box.appendChild(h('div', { class: 'emptyrow', text: roster.length ? 'Никого не найдено.' : 'Пока нет сохранённых спортсменов.' }));
+    list.forEach(function (r) {
+      var dup = c && c.athletes.some(function (a) { return sameAth(a, r); });
+      if (c && !dup) free++;
+      var on = !!rs.sel[r.id] && !dup; if (on) n++;
+      var age = c ? athAge(r, c) : null;
+      var meta = (r.gender === 'F' ? 'Ж ' : r.gender === 'M' ? 'М ' : '? ') + (birthDisp(r) || '—') + (age != null ? ' (' + age + ')' : '') + (dup ? ' · уже в заявке' : '');
+      var row = h('div', { class: 'rrow' + (on ? ' on' : '') + (dup ? ' dis' : ''), role: c ? 'checkbox' : 'group', 'aria-checked': c ? String(on) : null, tabindex: c && !dup ? '0' : null,
+        onclick: function () { if (!c || dup) return; rs.sel[r.id] = !rs.sel[r.id]; renderRoster(); },
+        onkeydown: function (e) { if ((e.key === ' ' || e.key === 'Enter') && e.target === row && c && !dup) { e.preventDefault(); rs.sel[r.id] = !rs.sel[r.id]; renderRoster(); } } }, [
+        h('span', { class: 'ck', text: on ? '✓' : (c && !dup ? '' : '') }),
+        h('div', { class: 'rn' }, [r.last + ' ', h('span', { text: r.first })]),
+        h('span', { class: 'rm', text: meta }),
+        h('span', { class: 'rb' }, [h('button', { class: 'btn small', type: 'button', onclick: function (e) { e.stopPropagation(); openRsEdit(r.id); } }, ['Изменить'])])
+      ]);
+      if (!c) { row.querySelector('.ck').style.display = 'none'; row.style.gridTemplateColumns = 'minmax(0, 1fr) auto'; row.querySelector('.rn').style.gridColumn = '1'; row.querySelector('.rm').style.gridColumn = '1'; row.querySelector('.rb').style.gridColumn = '2'; }
+      box.appendChild(row);
+    });
+    $('rsAdd').textContent = n ? 'Добавить в заявку (' + n + ')' : 'Добавить в заявку';
+    $('rsAdd').disabled = !n;
+    $('rsAll').textContent = n && n === free ? 'Снять выбор' : 'Выбрать всех';
+    $('rsAll').disabled = !free;
+  }
+  function rsToggleAll() {
+    var c = active(); if (!c) return;
+    var free = rosterSorted().filter(function (r) { return !c.athletes.some(function (a) { return sameAth(a, r); }); });
+    var all = free.length && free.every(function (r) { return rs.sel[r.id]; });
+    free.forEach(function (r) { rs.sel[r.id] = !all; });
+    renderRoster();
+  }
+  function rsAddToComp() {
+    var c = active(); if (!c) return;
+    var add = roster.filter(function (r) { return rs.sel[r.id] && !c.athletes.some(function (a) { return sameAth(a, r); }); });
+    if (!add.length) return;
+    add.forEach(function (r) { c.athletes.push({ id: uid(), last: r.last, first: r.first, gender: r.gender || '', birth: r.birth || '', byear: r.byear || null, x: {}, entries: [] }); });
+    closeRoster(); save(); tab = 'athletes'; query = ''; render(); window.scrollTo(0, 0);
+    toast('Добавлено из списка: ' + add.length + '. Теперь укажите старты и время.');
+  }
+  function openRsEdit(id) {
+    var r = id ? roster.find(function (x) { return x.id === id; }) : null;
+    rs.edit = { id: r ? r.id : null, gender: r ? r.gender || '' : '' };
+    $('rsLast').value = r ? r.last : ''; $('rsFirst').value = r ? r.first : ''; $('rsBirth').value = r ? birthDisp(r) : '';
+    $('rsMsg').textContent = ''; ['rsLast', 'rsFirst', 'rsBirth'].forEach(function (k) { $(k).removeAttribute('aria-invalid'); });
+    syncRsGender();
+    $('rsListPane').hidden = true; $('rsEditPane').hidden = false;
+    $('rsAdd').hidden = true; $('rsAll').hidden = true; $('rsSave').hidden = false; $('rsCancel').hidden = false; $('rsDel').hidden = !r;
+    $('rsNew').hidden = true; $('rsClose').hidden = true; $('rsTitle').textContent = r ? 'Изменить' : 'Новый спортсмен';
+    $('roster').querySelector('.sheet-body').scrollTop = 0;
+    setTimeout(function () { if (!r) $('rsLast').focus(); }, 30);
+  }
+  function syncRsGender() {
+    Array.prototype.forEach.call($('rsGender').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.dataset.g === rs.edit.gender ? 'true' : 'false'); });
+  }
+  function rsBack() { $('rsTitle').textContent = 'Мои спортсмены'; showRsList(); }
+  function rsSaveEdit() {
+    var e = rs.edit, last = fixName($('rsLast').value), first = fixName($('rsFirst').value), bp = parseBirthFlex($('rsBirth').value), err = null, el = null;
+    ['rsLast', 'rsFirst', 'rsBirth'].forEach(function (k) { $(k).removeAttribute('aria-invalid'); });
+    if (!last) { err = 'Введите фамилию'; el = 'rsLast'; }
+    else if (!first) { err = 'Введите имя'; el = 'rsFirst'; }
+    else if (!bp) { err = 'Дата рождения: 14.03.2012 или только год, например 2012'; el = 'rsBirth'; }
+    else if (roster.some(function (r) { return r.id !== e.id && sameAth(r, { last: last, first: first, birth: bp.birth, byear: bp.byear }); })) { err = 'Такой спортсмен уже есть в списке'; el = 'rsLast'; }
+    if (err) { $('rsMsg').textContent = err; $(el).setAttribute('aria-invalid', 'true'); $(el).focus(); return; }
+    var r = e.id ? roster.find(function (x) { return x.id === e.id; }) : null;
+    if (r) { r.last = last; r.first = first; r.gender = e.gender; r.birth = bp.birth; r.byear = bp.byear; }
+    else roster.push({ id: uid(), last: last, first: first, gender: e.gender, birth: bp.birth, byear: bp.byear });
+    saveRoster(); rsBack(); toast('Сохранено: ' + last + ' ' + first);
+  }
+  function rsDelete() {
+    var id = rs.edit && rs.edit.id, i = roster.findIndex(function (x) { return x.id === id; });
+    if (i < 0) return;
+    var r = roster.splice(i, 1)[0]; saveRoster(); rsBack();
+    toast('Удалён из списка: ' + r.last + ' ' + r.first + '. В заявках он остаётся.', 'Отменить', function () { roster.push(r); saveRoster(); if (rs) renderRoster(); });
+  }
 
   /* ---------- bulk paste ---------- */
   var bulk = null;
@@ -1533,7 +1709,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     var add = $('bkAdd'); add.hidden = false; add.disabled = !inc; add.textContent = 'Добавить: ' + inc;
   }
   function applyBulk() {
-    var c = active(), added = 0, merged = 0;
+    var c = active(), added = 0, merged = 0, touched = [];
     bulk.rows.forEach(function (r) {
       if (!r.include) return;
       var res = resolveRow(c, r), a = r.ex;
@@ -1544,14 +1720,15 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
           var en = a.entries.find(function (e) { return e.eventId === x.ev.id; });
           if (en) { if (x.cs != null) en.cs = x.cs; } else a.entries.push({ eventId: x.ev.id, cs: x.cs, x: {}, inner: '' });
         });
-        merged++;
+        merged++; touched.push(a);
       } else {
-        c.athletes.push({ id: uid(), last: r.last, first: r.first, gender: r.gender, birth: r.birth, byear: r.byear, x: {},
-          entries: res.entries.map(function (x) { return { eventId: x.ev.id, cs: x.cs, x: {}, inner: '' }; }) });
+        var na = { id: uid(), last: r.last, first: r.first, gender: r.gender, birth: r.birth, byear: r.byear, x: {},
+          entries: res.entries.map(function (x) { return { eventId: x.ev.id, cs: x.cs, x: {}, inner: '' }; }) };
+        c.athletes.push(na); touched.push(na);
         added++;
       }
     });
-    closeBulk(); save(); tab = 'athletes'; render();
+    rosterUpsert(touched); closeBulk(); save(); tab = 'athletes'; render();
     toast('Добавлено: ' + added + (merged ? ', дополнено: ' + merged : ''));
   }
 
@@ -1564,6 +1741,21 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     $('bkParse').addEventListener('click', bulkParse);
     $('bkAdd').addEventListener('click', applyBulk);
     $('bkBack').addEventListener('click', function () { $('bkStep1').hidden = false; $('bkStep2').hidden = true; $('bkAdd').hidden = true; $('bkBack').hidden = true; });
+    $('rsClose').addEventListener('click', closeRoster);
+    $('rsNew').addEventListener('click', function () { openRsEdit(null); });
+    $('rsQ').addEventListener('input', function () { rs.q = this.value; renderRoster(); });
+    $('rsAll').addEventListener('click', rsToggleAll);
+    $('rsAdd').addEventListener('click', rsAddToComp);
+    $('rsSave').addEventListener('click', rsSaveEdit);
+    $('rsCancel').addEventListener('click', rsBack);
+    $('rsDel').addEventListener('click', rsDelete);
+    $('rsGender').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-g]'); if (!b) return;
+      rs.edit.gender = rs.edit.gender === b.dataset.g ? '' : b.dataset.g; syncRsGender();
+    });
+    $('rsBirth').addEventListener('input', function () { this.value = fmtBirthInput(this.value); this.removeAttribute('aria-invalid'); });
+    $('rsLast').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('rsFirst').focus(); } });
+    $('rsFirst').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('rsBirth').focus(); } });
     $('shClose').addEventListener('click', closeSheet);
     $('shSave').addEventListener('click', function () { saveSheet(false); });
     $('shMore').addEventListener('click', function () { saveSheet(true); });
@@ -1579,10 +1771,13 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     });
     $('shLast').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shFirst').focus(); } });
     $('shFirst').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('shBirth').focus(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (bulk) closeBulk(); else if (sheet) closeSheet(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (rs) { if (rs.edit) rsBack(); else closeRoster(); } else if (bulk) closeBulk(); else if (sheet) closeSheet(); } });
   }
 
-  load(); bind(); render();
+  load(); loadRoster(); bind();
+  // спортсмены из уже созданных заявок тоже попадают в общий список
+  comps.forEach(function (c) { rosterUpsert(c.athletes); });
+  render();
 })();
 </script>
 </body>
