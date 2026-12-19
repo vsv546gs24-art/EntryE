@@ -408,7 +408,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     <div class="sheet-in">
       <div id="rsListPane" class="sheet-in" style="gap:12px">
         <p class="hint" id="rsHint"></p>
-        <input class="in" id="rsQ" type="search" placeholder="Поиск по фамилии" aria-label="Поиск по фамилии" autocomplete="off">
+        <div class="toolbar" id="rsBar"><input class="in" id="rsQ" type="search" placeholder="Поиск по фамилии" aria-label="Поиск по фамилии" autocomplete="off"></div>
         <div class="card" id="rsRows"></div>
       </div>
       <div id="rsEditPane" class="sheet-in" hidden>
@@ -643,6 +643,31 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     return c.athletes.slice().sort(function (a, b) {
       return a.last.localeCompare(b.last, 'ru') || a.first.localeCompare(b.first, 'ru');
     });
+  }
+  var LS_SORT = 'zayavki:swim:sort', sortMode = lsGet(LS_SORT) || 'name';
+  if (['name', 'yearAsc', 'yearDesc'].indexOf(sortMode) < 0) sortMode = 'name';
+  function orderBy(list) {
+    function nm(a, b) { return a.last.localeCompare(b.last, 'ru') || a.first.localeCompare(b.first, 'ru'); }
+    return list.slice().sort(function (a, b) {
+      if (sortMode === 'name') return nm(a, b);
+      var ya = athYear(a), yb = athYear(b);
+      if (ya == null || yb == null) return ya == null && yb == null ? nm(a, b) : ya == null ? 1 : -1;
+      if (ya !== yb) return sortMode === 'yearAsc' ? ya - yb : yb - ya;
+      var da = a.birth || '', db = b.birth || '';
+      if (da !== db && da && db) return sortMode === 'yearAsc' ? (da < db ? -1 : 1) : (da < db ? 1 : -1);
+      return nm(a, b);
+    });
+  }
+  function sortSelect(onChange) {
+    var sel = h('select', { class: 'in sortsel', id: 'sortSel' + Math.random().toString(36).slice(2, 5), 'aria-label': 'Сортировка', onchange: function () {
+      sortMode = this.value; lsSet(LS_SORT, sortMode); onChange();
+    } }, [
+      h('option', { value: 'name', text: 'По фамилии' }),
+      h('option', { value: 'yearAsc', text: 'Год: старшие первыми' }),
+      h('option', { value: 'yearDesc', text: 'Год: младшие первыми' })
+    ]);
+    sel.value = sortMode;
+    return sel;
   }
   function entriesSorted(c, a) {
     var m = evMap(c);
@@ -1008,7 +1033,8 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn primary', type: 'button', onclick: function () { openSheet(null); } }, ['+ Спортсмен']),
       h('button', { class: 'btn', type: 'button', onclick: openBulk }, ['Вставить список']),
       h('button', { class: 'btn', type: 'button', onclick: openRoster }, ['Из списка' + (roster.length ? ' (' + roster.length + ')' : '')]),
-      h('input', { class: 'in', id: 'q', type: 'search', placeholder: 'Поиск по фамилии', 'aria-label': 'Поиск по фамилии', autocomplete: 'off', value: query, oninput: function () { query = this.value; renderList(c); } })
+      h('input', { class: 'in', id: 'q', type: 'search', placeholder: 'Поиск по фамилии', 'aria-label': 'Поиск по фамилии', autocomplete: 'off', value: query, oninput: function () { query = this.value; renderList(c); } }),
+      sortSelect(function () { renderList(c); })
     ]));
     if (!c.club.name) {
       pane.appendChild(h('div', { class: 'banner' }, [h('span', { text: 'Не указано название команды. Оно нужно для файла заявки.' }),
@@ -1021,7 +1047,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
     var box = $('alist'); if (!box) return;
     box.replaceChildren();
     var q = query.trim().toLowerCase(), m = evMap(c);
-    var list = sortedAthletes(c).filter(function (a) { return !q || (a.last + ' ' + a.first).toLowerCase().indexOf(q) >= 0; });
+    var list = orderBy(c.athletes).filter(function (a) { return !q || (a.last + ' ' + a.first).toLowerCase().indexOf(q) >= 0; });
     if (!list.length) {
       box.appendChild(h('div', { class: 'emptyrow', text: c.athletes.length ? 'Никого не найдено.' : 'Пока нет спортсменов. Нажмите «+ Спортсмен», чтобы добавить первого.' }));
       return;
@@ -1198,7 +1224,7 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
       h('button', { class: 'btn block', type: 'button', onclick: function () { exportCsv(c); } }, ['Скачать для Excel (CSV)']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { printList(c); } }, ['Печать / сохранить в PDF']),
       h('button', { class: 'btn block', type: 'button', onclick: function () { copyList(c); } }, ['Копировать список'])]));
-    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-15 · список «Мои спортсмены»' }));
+    pane.appendChild(h('p', { class: 'hint', style: 'text-align:center', text: 'Версия приложения: 2026-12-19 · сортировка по году' }));
   }
   function cleanFileName() {
     var n = String(fnameDraft || '').replace(/\.(lxf|lef)$/i, '').replace(/[\\/:*?"<>|]+/g, '').replace(/[.\s]+$/, '').trim() || 'Заявка';
@@ -1476,12 +1502,15 @@ details.sess > summary small { font-weight: 400; color: var(--muted); }
   }
   function rosterSorted() {
     var q = rs ? rs.q.trim().toLowerCase() : '';
-    return roster.slice().sort(function (a, b) { return a.last.localeCompare(b.last, 'ru') || a.first.localeCompare(b.first, 'ru'); })
+    return orderBy(roster)
       .filter(function (r) { return !q || (r.last + ' ' + r.first).toLowerCase().indexOf(q) >= 0; });
   }
   function openRoster() {
     rs = { sel: {}, q: '', edit: null };
-    $('rsQ').value = ''; hideToast(); showRsList();
+    $('rsQ').value = ''; hideToast();
+    var oldSel = $('rsBar').querySelector('select'); if (oldSel) oldSel.remove();
+    $('rsBar').appendChild(sortSelect(renderRoster));
+    showRsList();
     $('roster').hidden = false; document.body.classList.add('lock');
     $('roster').querySelector('.sheet-body').scrollTop = 0;
   }
